@@ -1,6 +1,53 @@
 {
  "entries": [
   {
+   "date": "2026-12-05",
+   "title": "A Slow Saturday",
+   "focus": "stop by / pull ... out of / quota / work backwards from my goal / ran a bit short of / say out loud",
+   "sentences": [
+    {
+     "en": "It's Saturday morning, and I slept in for the first time in weeks.",
+     "ja": "土曜の朝。何週間かぶりに朝寝坊した。"
+    },
+    {
+     "en": "I stopped by a café near the station for a coffee and a sandwich.",
+     "ja": "駅の近くのカフェに寄って、コーヒーとサンドイッチを頼んだ。"
+    },
+    {
+     "en": "I pulled my notebook out of my bag, but I didn't open it right away.",
+     "ja": "カバンからノートを取り出したけど、すぐには開かなかった。"
+    },
+    {
+     "en": "I told myself not to think about my quota today.",
+     "ja": "今日はノルマのことを考えないと自分に言い聞かせた。"
+    },
+    {
+     "en": "Of course, I ended up working backwards from my goal anyway.",
+     "ja": "でも結局、目標から逆算して考えてしまった。"
+    },
+    {
+     "en": "Only one more placement, and I'll have hit it before the holidays.",
+     "ja": "あと1件決まれば、年末休みの前に達成できる。"
+    },
+    {
+     "en": "In the afternoon, I went to the cinema to watch a movie.",
+     "ja": "午後は映画館に映画を観に行った。"
+    },
+    {
+     "en": "I ran a bit short of cash, so I had to pay by card for popcorn.",
+     "ja": "現金が少し足りなかったので、ポップコーンはカードで払った。"
+    },
+    {
+     "en": "On the way home, I said out loud, \"That was a good day.\"",
+     "ja": "帰り道、「いい一日だった」と声に出して言った。"
+    },
+    {
+     "en": "Saying it out loud made it feel even more true.",
+     "ja": "声に出して言うと、本当にそう思えてきた。"
+    }
+   ]
+  },
+  {
    "date": "2026-12-04",
    "title": "Hot Pot on Friday Night",
    "focus": "ran a bit short of / It came up sooner than I expected / pull ... out of / quota / work backwards from my goal / say out loud",
@@ -1232,37 +1279,6 @@
     {
      "en": "Next month, I'm going to write my goals down on day one.",
      "ja": "来月は初日に目標を書き出すつもり。"
-    }
-   ]
-  },
-  {
-   "date": "2026-11-07",
-   "title": "A tough call",
-   "focus": "pull our staff out / for internal reasons / ran a bit short",
-   "sentences": [
-    {
-     "en": "Today I had to tell a client that we were pulling our staff out of their store.",
-     "ja": "今日、顧客にお店からスタッフを引き上げると伝えなければならなかった。"
-    },
-    {
-     "en": "We also place staff in retail stores, like souvenir shops.",
-     "ja": "うちは小売店、例えばお土産屋にもスタッフを派遣している。"
-    },
-    {
-     "en": "I said it was for internal reasons, which was kind of true.",
-     "ja": "会社都合だと伝えたけど、それはまあ本当だった。"
-    },
-    {
-     "en": "Sometimes I have to do things I'd rather not do.",
-     "ja": "やりたくないこともやらないといけない時がある。"
-    },
-    {
-     "en": "After work, I stopped by a café for a coffee to clear my head.",
-     "ja": "仕事のあと、頭をすっきりさせるためにカフェに寄ってコーヒーを飲んだ。"
-    },
-    {
-     "en": "Then I went home and cooked dinner, but I ran a bit short of kimchi.",
-     "ja": "それから家で夕飯を作ったけど、キムチが少し足りなかった。"
     }
    ]
   }
