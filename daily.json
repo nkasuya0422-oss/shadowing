@@ -1,6 +1,49 @@
 {
  "entries": [
   {
+   "date": "2026-12-09",
+   "title": "Catching Up Midweek",
+   "focus": "I hadn't seen him in ages / catch up / heartwarming / ran a bit short of / say out loud",
+   "sentences": [
+    {
+     "en": "On Wednesday evening, I met up with an old friend from college.",
+     "ja": "水曜の夜、大学時代の古い友達と会った。"
+    },
+    {
+     "en": "I hadn't seen him in ages, so I was a little nervous at first.",
+     "ja": "彼とはずいぶん会っていなかったので、最初は少し緊張した。"
+    },
+    {
+     "en": "But we started laughing right away, just like the old days.",
+     "ja": "でも、昔みたいにすぐに笑い合えた。"
+    },
+    {
+     "en": "It was great to catch up and hear how he's doing these days.",
+     "ja": "近況を話して、彼が最近どうしているか聞けてよかった。"
+    },
+    {
+     "en": "He just became a dad, and he showed me photos of his baby.",
+     "ja": "彼は最近お父さんになって、赤ちゃんの写真を見せてくれた。"
+    },
+    {
+     "en": "Honestly, it was really heartwarming to see him so happy.",
+     "ja": "正直、彼があんなに幸せそうなのを見て本当に心が温まった。"
+    },
+    {
+     "en": "I ran a bit short of cash, so he paid for the second round.",
+     "ja": "現金が少し足りなかったので、2杯目は彼が払ってくれた。"
+    },
+    {
+     "en": "I said out loud that the next one's on me.",
+     "ja": "次は僕のおごりだと、声に出して言った。"
+    },
+    {
+     "en": "Nights like this remind me to make time for the people I care about.",
+     "ja": "こういう夜があると、大切な人たちのために時間を作ろうと思い出させてくれる。"
+    }
+   ]
+  },
+  {
    "date": "2026-12-08",
    "title": "A Busy Tuesday",
    "focus": "pull ... out of / ran a bit short of / catch up with / the people I care about / quota",
@@ -1276,41 +1319,6 @@
     {
      "en": "I added some soy sauce, and it turned out pretty good.",
      "ja": "醤油を少し足したら、けっこうおいしくなった。"
-    }
-   ]
-  },
-  {
-   "date": "2026-11-09",
-   "title": "Monday Restart",
-   "focus": "quota / say out loud / pull ... out of / ran a bit short of / the second half / an informal chat",
-   "sentences": [
-    {
-     "en": "It's Monday, so I said my goals for the week out loud on the train.",
-     "ja": "月曜日なので、電車の中で今週の目標を声に出して言った。"
-    },
-    {
-     "en": "Our quota this month is still a stretch, but we're getting closer.",
-     "ja": "今月のノルマはまだ厳しいけど、少しずつ近づいている。"
-    },
-    {
-     "en": "This morning, a client decided to pull two engineers out of a project.",
-     "ja": "今朝、あるクライアントがプロジェクトからエンジニアを2人引き上げることに決めた。"
-    },
-    {
-     "en": "I'm going to find them new projects in the second half of the month.",
-     "ja": "月の後半に、彼らの新しい案件を見つけるつもりだ。"
-    },
-    {
-     "en": "Our meeting ran a bit long, so we ran a bit short of time for lunch.",
-     "ja": "会議が少し長引いて、昼ごはんの時間が少し足りなくなった。"
-    },
-    {
-     "en": "After work, I had an informal chat with a company online.",
-     "ja": "仕事のあと、ある会社とオンラインでカジュアル面談をした。"
-    },
-    {
-     "en": "It went pretty well, and I wanna keep that momentum going.",
-     "ja": "けっこううまくいったので、この勢いを保ちたい。"
     }
    ]
   }
