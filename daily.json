@@ -1,6 +1,53 @@
 {
  "entries": [
   {
+   "date": "2026-12-11",
+   "title": "Friday Wrap-Up",
+   "focus": "quota / say out loud / pull ... out of / It had been a while since / ran a bit short of / catch up with",
+   "sentences": [
+    {
+     "en": "It's Friday, and I finally made my third placement this week.",
+     "ja": "金曜日、今週ついに3件目の稼働決定が出た。"
+    },
+    {
+     "en": "Our quota this month is four, so I'm almost there.",
+     "ja": "今月のノルマは4件だから、あと少しだ。"
+    },
+    {
+     "en": "I said out loud at my desk, \"Just one more to go.\"",
+     "ja": "デスクで「あと1件」と声に出して言った。"
+    },
+    {
+     "en": "In the afternoon, a client asked us to pull an engineer out of their project early.",
+     "ja": "午後、あるお客さんからエンジニアを予定より早くプロジェクトから引き上げてほしいと言われた。"
+    },
+    {
+     "en": "Luckily, another client wants him from January, so it worked out.",
+     "ja": "幸い、別のお客さんが1月から彼を必要としていたので、なんとかなった。"
+    },
+    {
+     "en": "Tonight, our team had a year-end party at an izakaya near the office.",
+     "ja": "今夜はチームで会社近くの居酒屋で忘年会をした。"
+    },
+    {
+     "en": "It had been a while since we'd all sat down together outside of work.",
+     "ja": "仕事以外で全員そろって座るのは久しぶりだった。"
+    },
+    {
+     "en": "We ordered way too much food, but we still ran a bit short of drinks.",
+     "ja": "料理は頼みすぎたのに、飲み物は少し足りなくなった。"
+    },
+    {
+     "en": "It was nice to catch up with coworkers I usually only talk to about numbers.",
+     "ja": "普段は数字の話しかしない同僚と近況を話せてよかった。"
+    },
+    {
+     "en": "Next week, I want to close my last placement and enjoy the holidays.",
+     "ja": "来週は最後の1件を決めて、気持ちよく年末を迎えたい。"
+    }
+   ]
+  },
+  {
    "date": "2026-12-10",
    "title": "Year-End Client Visits",
    "focus": "ran a bit short of / pull ... out of / quota / say out loud / the people I care about",
@@ -1284,45 +1331,6 @@
     {
      "en": "Tonight I wanna relax, but I'm going to prep for an interview first.",
      "ja": "今夜はゆっくりしたいけど、まずは面接の準備をするつもりです。"
-    }
-   ]
-  },
-  {
-   "date": "2026-11-11",
-   "title": "Putting Goals into Words",
-   "focus": "put ... into words / quota / the first half / pull ... out of / ran a bit short of / make a living",
-   "sentences": [
-    {
-     "en": "This morning, I tried to put my goals into words before the team meeting.",
-     "ja": "今朝、チームミーティングの前に自分の目標を言葉にしてみた。"
-    },
-    {
-     "en": "My manager asked how we're doing on our quota for the first half of the year.",
-     "ja": "上司に、上半期のノルマの進み具合を聞かれた。"
-    },
-    {
-     "en": "We're a little behind, but I'm gonna catch up by the end of December.",
-     "ja": "少し遅れているけど、12月末までには追いつくつもりだ。"
-    },
-    {
-     "en": "Later, a client wanted to pull an engineer out of a project early.",
-     "ja": "その後、あるクライアントがエンジニアを予定より早くプロジェクトから外したいと言ってきた。"
-    },
-    {
-     "en": "I talked them out of it, and they agreed to keep him until March.",
-     "ja": "説得して思いとどまってもらい、3月まで続けてもらえることになった。"
-    },
-    {
-     "en": "At lunch, the bakery ran a bit short of sandwiches, so I grabbed a salad.",
-     "ja": "お昼はパン屋のサンドイッチが少し足りなくなっていたので、サラダを買った。"
-    },
-    {
-     "en": "Sales can be tough, but it's how I make a living right now.",
-     "ja": "営業は大変なこともあるけど、今はそれで生計を立てている。"
-    },
-    {
-     "en": "Still, I wanna find a job I really enjoy, not just one that pays the bills.",
-     "ja": "それでも、生活のためだけじゃなく、心から楽しめる仕事を見つけたい。"
     }
    ]
   }
