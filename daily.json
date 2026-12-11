@@ -1,6 +1,53 @@
 {
  "entries": [
   {
+   "date": "2026-12-12",
+   "title": "A Slow Saturday",
+   "focus": "ran a bit short of / stop by / quota / say out loud / pull ... out of / hear how they're doing",
+   "sentences": [
+    {
+     "en": "It's Saturday, so I slept in and had a slow breakfast at home.",
+     "ja": "土曜日なので、朝寝坊して家でゆっくり朝ごはんを食べた。"
+    },
+    {
+     "en": "In the afternoon, I went grocery shopping for a hot pot dinner.",
+     "ja": "午後は、夕飯の鍋のために買い物に行った。"
+    },
+    {
+     "en": "When I got home, I realized I ran a bit short of kimchi.",
+     "ja": "家に帰ったら、キムチが少し足りないことに気づいた。"
+    },
+    {
+     "en": "So I stopped by the convenience store to grab one more pack.",
+     "ja": "だから、コンビニに寄ってもう1パック買ってきた。"
+    },
+    {
+     "en": "While the soup was cooking, I called my parents to hear how they're doing.",
+     "ja": "鍋を煮ている間に、両親に電話して近況を聞いた。"
+    },
+    {
+     "en": "My mom asked about work, so I told her about our quota this month.",
+     "ja": "母が仕事のことを聞いてきたので、今月のノルマの話をした。"
+    },
+    {
+     "en": "I said out loud, \"Three down, one to go,\" and she laughed.",
+     "ja": "「3件決まって、あと1件」と声に出して言うと、母は笑った。"
+    },
+    {
+     "en": "I also told her a client might pull an engineer out of a project.",
+     "ja": "クライアントがエンジニアをプロジェクトから引き上げるかもしれないことも話した。"
+    },
+    {
+     "en": "She told me not to worry too much and to enjoy the weekend.",
+     "ja": "母は、あまり心配しすぎないで週末を楽しみなさいと言ってくれた。"
+    },
+    {
+     "en": "After dinner, I took a long bath and went to bed early.",
+     "ja": "夕飯のあと、ゆっくりお風呂に入って早めに寝た。"
+    }
+   ]
+  },
+  {
    "date": "2026-12-11",
    "title": "Friday Wrap-Up",
    "focus": "quota / say out loud / pull ... out of / It had been a while since / ran a bit short of / catch up with",
@@ -1296,41 +1343,6 @@
     {
      "en": "I wanna put all of that into words clearly in the interview.",
      "ja": "面接では、そのすべてをはっきり言葉にしたい。"
-    }
-   ]
-  },
-  {
-   "date": "2026-11-12",
-   "title": "Delivering Bad News",
-   "focus": "had to tell a client / pull ... out of / I'd rather not / quota / halfway there / say out loud / ran a bit short of",
-   "sentences": [
-    {
-     "en": "This morning, I had to tell a client some bad news.",
-     "ja": "今朝、お客さんに悪い知らせを伝えなければなりませんでした。"
-    },
-    {
-     "en": "We're gonna pull one of our staff out of their souvenir shop next week.",
-     "ja": "来週、うちのスタッフを1人、そのお土産屋さんから引き上げることになったんです。"
-    },
-    {
-     "en": "I'd rather not deliver news like that, but it's part of the job.",
-     "ja": "ああいう知らせはできれば伝えたくないけど、それも仕事のうちです。"
-    },
-    {
-     "en": "On the bright side, I'm already halfway to my quota for the month.",
-     "ja": "いいこともあって、今月のノルマはもう半分まで来ています。"
-    },
-    {
-     "en": "Before my next call, I said the numbers out loud to stay focused.",
-     "ja": "次の電話の前に、集中するために数字を声に出して言いました。"
-    },
-    {
-     "en": "Our office ran a bit short of coffee, so I stopped at a convenience store.",
-     "ja": "オフィスのコーヒーが少し足りなくなったので、コンビニに寄りました。"
-    },
-    {
-     "en": "Tonight I wanna relax, but I'm going to prep for an interview first.",
-     "ja": "今夜はゆっくりしたいけど、まずは面接の準備をするつもりです。"
     }
    ]
   }
