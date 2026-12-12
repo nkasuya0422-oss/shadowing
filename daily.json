@@ -1,6 +1,53 @@
 {
  "entries": [
   {
+   "date": "2026-12-13",
+   "title": "Hot Pot with My Cousin",
+   "focus": "I hadn't seen him in ages / ran a bit short of / pull ... out of / quota / say out loud / heartwarming",
+   "sentences": [
+    {
+     "en": "My cousin came over for hot pot this afternoon.",
+     "ja": "今日の午後、いとこが鍋をしにうちに来た。"
+    },
+    {
+     "en": "I hadn't seen him in ages, so I was really looking forward to it.",
+     "ja": "すごく久しぶりだったので、本当に楽しみにしていた。"
+    },
+    {
+     "en": "I bought plenty of vegetables, but we ran a bit short of tofu.",
+     "ja": "野菜はたくさん買ったけど、豆腐が少し足りなかった。"
+    },
+    {
+     "en": "He told me his company had to pull a few people out of a big project.",
+     "ja": "彼の会社は大きなプロジェクトから何人か引き上げなければならなかったそうだ。"
+    },
+    {
+     "en": "I said that happens in my industry too, especially near the end of the year.",
+     "ja": "うちの業界でもあるよ、特に年末はね、と話した。"
+    },
+    {
+     "en": "Then he asked me about my quota for this month.",
+     "ja": "それから、今月のノルマについて聞かれた。"
+    },
+    {
+     "en": "I said out loud that I would hit it before Christmas.",
+     "ja": "クリスマスまでに達成するって声に出して言った。"
+    },
+    {
+     "en": "Saying it out loud somehow makes me feel more committed.",
+     "ja": "声に出して言うと、なぜか本気になれる気がする。"
+    },
+    {
+     "en": "Before he left, he gave me a handmade card from his little daughter.",
+     "ja": "帰る前に、小さな娘さんの手作りカードをくれた。"
+    },
+    {
+     "en": "It was such a heartwarming end to the weekend.",
+     "ja": "本当に心温まる週末の締めくくりになった。"
+    }
+   ]
+  },
+  {
    "date": "2026-12-12",
    "title": "A Slow Saturday",
    "focus": "ran a bit short of / stop by / quota / say out loud / pull ... out of / hear how they're doing",
@@ -1304,45 +1351,6 @@
     {
      "en": "Tonight I'm gonna work backwards from the interview date and plan my week.",
      "ja": "今夜は面接の日から逆算して、今週の予定を立てるつもりだ。"
-    }
-   ]
-  },
-  {
-   "date": "2026-11-13",
-   "title": "Getting Ready for an Interview",
-   "focus": "in two weeks / up from last term / building stronger relationships with existing clients / sorted them into three tiers / on good terms with / gained experience",
-   "sentences": [
-    {
-     "en": "Tonight, I'm gonna practice my self-introduction for an interview in two weeks.",
-     "ja": "今夜は、2週間後の面接に向けて自己紹介を練習するつもりだ。"
-    },
-    {
-     "en": "At work today, I looked back on how my results went up from last term.",
-     "ja": "今日は職場で、前期から成績がどう伸びたかを振り返った。"
-    },
-    {
-     "en": "I think the key was building stronger relationships with our existing clients.",
-     "ja": "カギは既存のお客さんとの関係を深めたことだと思う。"
-    },
-    {
-     "en": "I sorted them into three tiers based on how well we knew each other.",
-     "ja": "お互いをどれだけよく知っているかで、3つのランクに分けた。"
-    },
-    {
-     "en": "Now I'm on good terms with a client who calls us first about new projects.",
-     "ja": "今では、新しい案件があると最初に連絡をくれる懇意先がある。"
-    },
-    {
-     "en": "That really helped me get closer to hitting my quota this term.",
-     "ja": "そのおかげで、今期のノルマ達成にぐっと近づいた。"
-    },
-    {
-     "en": "In my last job, I gained experience working with all kinds of people.",
-     "ja": "前の仕事では、いろいろな人と働く経験を積んだ。"
-    },
-    {
-     "en": "I wanna put all of that into words clearly in the interview.",
-     "ja": "面接では、そのすべてをはっきり言葉にしたい。"
     }
    ]
   }
