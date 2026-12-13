@@ -1,6 +1,53 @@
 {
  "entries": [
   {
+   "date": "2026-12-14",
+   "title": "A Monday of Surprises",
+   "focus": "say out loud / quota / pull ... out of / ran a bit short of / catch up with / the people I care about",
+   "sentences": [
+    {
+     "en": "It's Monday, and it's one of the last busy weeks of the year.",
+     "ja": "月曜日。今年最後の忙しい週のひとつが始まった。"
+    },
+    {
+     "en": "At our morning meeting, everyone said their goal for the week out loud.",
+     "ja": "朝のミーティングで、みんなが今週の目標を声に出して言った。"
+    },
+    {
+     "en": "I said I'd make one more placement and hit my quota by Friday.",
+     "ja": "僕は、もう1件稼働を決めて金曜までにノルマを達成すると言った。"
+    },
+    {
+     "en": "Right after the meeting, a client called with some bad news.",
+     "ja": "ミーティングの直後、顧客から悪い知らせの電話があった。"
+    },
+    {
+     "en": "Our engineer there has the flu, so we pulled him out of the project for a week.",
+     "ja": "そこにいるうちのエンジニアがインフルエンザになり、1週間プロジェクトから引き上げた。"
+    },
+    {
+     "en": "I spent the whole morning looking for someone to cover for him.",
+     "ja": "午前中はずっと、彼の代わりに入れる人を探していた。"
+    },
+    {
+     "en": "I ran a bit short of time, so I had a quick lunch at my desk.",
+     "ja": "少し時間が足りなくなったので、自分の席で手早くお昼を済ませた。"
+    },
+    {
+     "en": "In the evening, I caught up with a former coworker over a video call.",
+     "ja": "夜は、前の同僚とビデオ通話で近況を話した。"
+    },
+    {
+     "en": "She changed jobs last year, so she gave me some good interview tips.",
+     "ja": "彼女は去年転職したので、面接のいいアドバイスをくれた。"
+    },
+    {
+     "en": "Talking with the people I care about always gives me energy.",
+     "ja": "大切な人たちと話すと、いつも元気がもらえる。"
+    }
+   ]
+  },
+  {
    "date": "2026-12-13",
    "title": "Hot Pot with My Cousin",
    "focus": "I hadn't seen him in ages / ran a bit short of / pull ... out of / quota / say out loud / heartwarming",
@@ -1316,41 +1363,6 @@
     {
      "en": "I'd love to use both of those skills to help promote films with you.",
      "ja": "その両方の力を生かして、御社で映画のプロモーションに貢献したいです。"
-    }
-   ]
-  },
-  {
-   "date": "2026-11-14",
-   "title": "Working Backwards",
-   "focus": "work backwards from my goal / say out loud / quota / last term's figures / ran a bit short of / finding new clients",
-   "sentences": [
-    {
-     "en": "Today I prepped for my interview by talking about how I find new clients.",
-     "ja": "今日は、新しい顧客をどう見つけているかを話して、面接の準備をした。"
-    },
-    {
-     "en": "First, I said my answer out loud a few times on my way to work.",
-     "ja": "まず、通勤中に自分の答えを何度か声に出して言ってみた。"
-    },
-    {
-     "en": "At work, I've learned to work backwards from my goal, not just hope for the best.",
-     "ja": "仕事では、運任せにせず、目標から逆算して動くようになった。"
-    },
-    {
-     "en": "To hit my quota, I figure out how many client meetings I need each week.",
-     "ja": "ノルマを達成するために、毎週何件の顧客面談が必要かを割り出している。"
-    },
-    {
-     "en": "My results are well above last term's figures, and I wanna explain why clearly.",
-     "ja": "成績は前期の数字を大きく上回っているので、その理由をはっきり説明したい。"
-    },
-    {
-     "en": "In the afternoon, I ran a bit short of time and had to cut a call short.",
-     "ja": "午後は少し時間が足りなくなって、電話を早めに切り上げなければならなかった。"
-    },
-    {
-     "en": "Tonight I'm gonna work backwards from the interview date and plan my week.",
-     "ja": "今夜は面接の日から逆算して、今週の予定を立てるつもりだ。"
     }
    ]
   }
