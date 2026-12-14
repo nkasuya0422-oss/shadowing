@@ -1,6 +1,53 @@
 {
  "entries": [
   {
+   "date": "2026-12-15",
+   "title": "A Rainy Tuesday",
+   "focus": "say out loud / quota / pull ... out of / ran a bit short of / It had been a while since / heartwarming",
+   "sentences": [
+    {
+     "en": "It was cold and rainy this morning, so I took the bus instead of walking.",
+     "ja": "今朝は寒くて雨だったので、歩かずにバスに乗った。"
+    },
+    {
+     "en": "Before work, I went over my interview answers and said them out loud.",
+     "ja": "仕事の前に面接の答えを見直して、声に出して言ってみた。"
+    },
+    {
+     "en": "My quota this month is four placements, and I've made three so far.",
+     "ja": "今月のノルマは稼働決定4件で、今のところ3件決まっている。"
+    },
+    {
+     "en": "A client asked us to pull one of our engineers out of their project early.",
+     "ja": "ある顧客から、うちのエンジニア1人を早めにプロジェクトから引き上げてほしいと言われた。"
+    },
+    {
+     "en": "It was for internal reasons, so I couldn't really argue with them.",
+     "ja": "先方の社内都合だったので、あまり反論もできなかった。"
+    },
+    {
+     "en": "At lunch, I ran a bit short of cash and had to borrow some from a coworker.",
+     "ja": "お昼に少し現金が足りなくて、同僚に借りなければならなかった。"
+    },
+    {
+     "en": "In the afternoon, I visited an old client to say thanks before the year ends.",
+     "ja": "午後は、年末のあいさつに古くからの顧客を訪ねた。"
+    },
+    {
+     "en": "It had been a while since I'd seen him, so we talked for almost an hour.",
+     "ja": "彼に会うのは久しぶりだったので、1時間近く話し込んだ。"
+    },
+    {
+     "en": "He thanked me for all our help this year, which was really heartwarming.",
+     "ja": "今年のサポートにお礼を言ってくれて、本当に心温まった。"
+    },
+    {
+     "en": "One more placement, and I'll finally hit my quota.",
+     "ja": "あと1件決まれば、ついにノルマ達成だ。"
+    }
+   ]
+  },
+  {
    "date": "2026-12-14",
    "title": "A Monday of Surprises",
    "focus": "say out loud / quota / pull ... out of / ran a bit short of / catch up with / the people I care about",
@@ -1320,49 +1367,6 @@
     {
      "en": "I'd like to use that experience to help promote films with your team.",
      "ja": "その経験を生かして、皆さんと一緒に映画の宣伝に貢献したいと考えています。"
-    }
-   ]
-  },
-  {
-   "date": "2026-11-14",
-   "title": "Self-Introduction: Working Backwards",
-   "focus": "work backwards from my goal / make more proposals / finding new clients / building stronger relationships with existing ones / last term's figures",
-   "sentences": [
-    {
-     "en": "Hi, thank you for having me today.",
-     "ja": "本日はお時間をいただき、ありがとうございます。"
-    },
-    {
-     "en": "I work in sales at an IT staffing company, placing engineers on client projects.",
-     "ja": "IT人材サービスの会社で営業をしていて、エンジニアをお客様のプロジェクトに配属しています。"
-    },
-    {
-     "en": "In this job, I've learned to work backwards from my goal.",
-     "ja": "この仕事で、ゴールから逆算して考えることを身につけました。"
-    },
-    {
-     "en": "To hit my goal, I knew I needed to make more proposals to clients.",
-     "ja": "目標を達成するには、お客様への提案数を増やす必要があると考えました。"
-    },
-    {
-     "en": "So I focused on finding new clients and building stronger relationships with existing ones.",
-     "ja": "そこで、新規開拓と、既存のお客様との深耕営業に力を入れました。"
-    },
-    {
-     "en": "Thanks to that, I achieved 120% of last term's figures this term.",
-     "ja": "その結果、今期は前期比120%を達成しました。"
-    },
-    {
-     "en": "Before that, I worked as an assistant director in TV.",
-     "ja": "その前は、テレビのADとして働いていました。"
-    },
-    {
-     "en": "There, I gained experience working with all kinds of people to keep projects moving.",
-     "ja": "そこで、さまざまな人と協力してプロジェクトを前に進める経験を積みました。"
-    },
-    {
-     "en": "I'd love to use both of those skills to help promote films with you.",
-     "ja": "その両方の力を生かして、御社で映画のプロモーションに貢献したいです。"
     }
    ]
   }
