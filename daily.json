@@ -1,6 +1,53 @@
 {
  "entries": [
   {
+   "date": "2026-12-16",
+   "title": "A Midweek Catch-Up",
+   "focus": "say out loud / quota / pull ... out of / ran a bit short of / I hadn't seen her in ages / catch up on / the people I care about",
+   "sentences": [
+    {
+     "en": "It's Wednesday, so I worked from home today.",
+     "ja": "水曜日なので、今日は在宅勤務でした。"
+    },
+    {
+     "en": "During my coffee break, I read a news article out loud to practice my English.",
+     "ja": "コーヒー休憩中に、英語の練習としてニュース記事を声に出して読みました。"
+    },
+    {
+     "en": "I still need one more placement to hit my quota this month.",
+     "ja": "今月のノルマ達成まで、あと1件の稼働決定が必要です。"
+    },
+    {
+     "en": "A client told me they might pull two of our engineers out of a project in March.",
+     "ja": "あるお客さんから、3月にうちのエンジニア2人をプロジェクトから引き上げるかもしれないと言われました。"
+    },
+    {
+     "en": "I'll start looking for new projects for them right away.",
+     "ja": "すぐに2人の次の案件を探し始めるつもりです。"
+    },
+    {
+     "en": "For lunch, I made fried rice, but I ran a bit short of eggs.",
+     "ja": "お昼にチャーハンを作ったけど、卵が少し足りませんでした。"
+    },
+    {
+     "en": "In the evening, I had dinner with a friend from my old TV job.",
+     "ja": "夜は、前のテレビの仕事のときの友達と夕飯を食べました。"
+    },
+    {
+     "en": "I hadn't seen her in ages, so we had a lot to catch up on.",
+     "ja": "すごく久しぶりだったので、話したい近況がたくさんありました。"
+    },
+    {
+     "en": "She asked how my job search was going and cheered me on.",
+     "ja": "転職活動の調子を聞いてくれて、応援してくれました。"
+    },
+    {
+     "en": "Spending time with the people I care about really recharges me.",
+     "ja": "大切な人たちと過ごすと、本当に元気が出ます。"
+    }
+   ]
+  },
+  {
    "date": "2026-12-15",
    "title": "A Rainy Tuesday",
    "focus": "say out loud / quota / pull ... out of / ran a bit short of / It had been a while since / heartwarming",
@@ -1320,53 +1367,6 @@
     {
      "en": "I hope to bring that experience to your team and help promote films.",
      "ja": "その経験を御社のチームで生かし、映画の宣伝に貢献したいと考えています。"
-    }
-   ]
-  },
-  {
-   "date": "2026-11-15",
-   "title": "Self-Introduction: Finding New Clients",
-   "focus": "work backwards from my goal / quota / finding new clients / companies with capital of over 50 million yen / last term's figures",
-   "sentences": [
-    {
-     "en": "Hi, thank you for having me today.",
-     "ja": "本日はお時間をいただき、ありがとうございます。"
-    },
-    {
-     "en": "I'm currently in sales at an IT staffing company, placing engineers on client projects.",
-     "ja": "現在、IT人材サービスの会社で営業をしており、エンジニアをお客様のプロジェクトに配属しています。"
-    },
-    {
-     "en": "Through this work, I learned to work backwards from my goal.",
-     "ja": "この仕事を通じて、ゴールから逆算して考えることを身につけました。"
-    },
-    {
-     "en": "To hit my quota, I realized I had to make more proposals than before.",
-     "ja": "ノルマを達成するには、これまで以上に提案数を増やす必要があると気づきました。"
-    },
-    {
-     "en": "So I put my energy into finding new clients and building stronger relationships with existing clients.",
-     "ja": "そこで、新規開拓と既存のお客様との深耕営業に力を注ぎました。"
-    },
-    {
-     "en": "For new clients, I targeted companies with capital of over 50 million yen.",
-     "ja": "新規開拓では、資本金5,000万円以上の企業に絞ってアプローチしました。"
-    },
-    {
-     "en": "I chose them because larger companies usually have more projects for our engineers.",
-     "ja": "規模の大きい企業ほど、エンジニアが入れる案件が多い傾向があるからです。"
-    },
-    {
-     "en": "As a result, I achieved 120% of last term's figures.",
-     "ja": "その結果、前期比120%を達成しました。"
-    },
-    {
-     "en": "Before that, as a TV assistant director, I gained experience moving projects forward with many people.",
-     "ja": "その前はテレビのADとして、さまざまな人と協力してプロジェクトを前に進める経験を積みました。"
-    },
-    {
-     "en": "I'd like to use that experience to help promote films with your team.",
-     "ja": "その経験を生かして、皆さんと一緒に映画の宣伝に貢献したいと考えています。"
     }
    ]
   }
