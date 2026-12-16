@@ -1,6 +1,53 @@
 {
  "entries": [
   {
+   "date": "2026-12-17",
+   "title": "Year-End Party Night",
+   "focus": "pull ... out of / quota / ran a bit short of / a great chance to catch up with / say out loud / do the same for",
+   "sentences": [
+    {
+     "en": "Tonight was our team's year-end party, so I tried to finish work early.",
+     "ja": "今夜はチームの忘年会だったので、早めに仕事を終わらせようとした。"
+    },
+    {
+     "en": "In the morning, a souvenir shop asked us to pull our staff member out of the store.",
+     "ja": "朝、あるお土産屋さんから、うちのスタッフを店舗から引き上げてほしいと頼まれた。"
+    },
+    {
+     "en": "Sales there have been slow, so I understood, but it was still disappointing.",
+     "ja": "そこは売り上げが落ちているので理解はできたけど、やっぱり残念だった。"
+    },
+    {
+     "en": "I'm one placement away from my quota, so I made a few more calls before I left.",
+     "ja": "ノルマまであと1件の稼働決定なので、退社前にもう何本か電話をかけた。"
+    },
+    {
+     "en": "At the party, we ran a bit short of drinks, so I went out to buy more.",
+     "ja": "忘年会では飲み物が少し足りなくなったので、買い足しに行った。"
+    },
+    {
+     "en": "Year-end parties are a great chance to catch up with coworkers from other teams.",
+     "ja": "忘年会は、他のチームの同僚と近況を話せるいい機会だ。"
+    },
+    {
+     "en": "Our manager asked each of us to say our goal for next year out loud.",
+     "ja": "上司が一人ひとりに、来年の目標を声に出して言うように言った。"
+    },
+    {
+     "en": "When it was my turn, I said I want to hit my quota every single month.",
+     "ja": "自分の番が来たとき、毎月必ずノルマを達成したいと言った。"
+    },
+    {
+     "en": "My manager always backs me up, and I want to do the same for others.",
+     "ja": "上司はいつも自分を支えてくれるので、自分も周りの人に同じことをしたい。"
+    },
+    {
+     "en": "It was a fun night, and I got home just before midnight.",
+     "ja": "楽しい夜で、家に着いたのは0時少し前だった。"
+    }
+   ]
+  },
+  {
    "date": "2026-12-16",
    "title": "A Midweek Catch-Up",
    "focus": "say out loud / quota / pull ... out of / ran a bit short of / I hadn't seen her in ages / catch up on / the people I care about",
@@ -1320,53 +1367,6 @@
     {
      "en": "I'd love to use that experience to help promote films.",
      "ja": "その経験を生かして、映画の宣伝に貢献したいと考えています。"
-    }
-   ]
-  },
-  {
-   "date": "2026-11-16",
-   "title": "Self-Introduction: Ranking Existing Clients",
-   "focus": "work backwards from my goal / quota / existing clients / sorted them into three tiers / last term's figures",
-   "sentences": [
-    {
-     "en": "Hi, thank you for having me today.",
-     "ja": "本日はお時間をいただき、ありがとうございます。"
-    },
-    {
-     "en": "I'm in sales at an IT staffing company, and I place engineers on client projects.",
-     "ja": "IT人材サービスの会社で営業をしていて、エンジニアをお客様のプロジェクトに配属しています。"
-    },
-    {
-     "en": "The biggest thing I've learned there is to work backwards from my goal.",
-     "ja": "そこで学んだいちばん大きなことは、ゴールから逆算して考えることです。"
-    },
-    {
-     "en": "To hit my quota, I needed to make more proposals each month.",
-     "ja": "ノルマを達成するには、毎月の提案数を増やす必要がありました。"
-    },
-    {
-     "en": "So I worked on finding new clients and building stronger relationships with existing clients.",
-     "ja": "そこで、新規開拓と既存のお客様との深耕営業に取り組みました。"
-    },
-    {
-     "en": "With existing clients, I sorted them into three tiers based on how strong our relationship was.",
-     "ja": "既存のお客様については、関係の強さで3つのランクに分けました。"
-    },
-    {
-     "en": "Then I focused on the B and C tiers to strengthen the weaker relationships.",
-     "ja": "そのうえで、BとCのランクに力を入れ、関係が弱いところを強化しました。"
-    },
-    {
-     "en": "Because of that, I achieved 120% of last term's figures.",
-     "ja": "その結果、前期比120%を達成しました。"
-    },
-    {
-     "en": "Before this, as a TV assistant director, I gained experience moving projects forward with many people.",
-     "ja": "その前はテレビのADとして、多くの人と協力してプロジェクトを前に進める経験を積みました。"
-    },
-    {
-     "en": "I hope to bring that experience to your team and help promote films.",
-     "ja": "その経験を御社のチームで生かし、映画の宣伝に貢献したいと考えています。"
     }
    ]
   }
