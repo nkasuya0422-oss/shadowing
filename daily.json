@@ -1,6 +1,53 @@
 {
  "entries": [
   {
+   "date": "2026-12-18",
+   "title": "Hitting My Quota on Friday",
+   "focus": "quota / say out loud / pull ... out of / ran a bit short of / later in the month",
+   "sentences": [
+    {
+     "en": "It's Friday, and the office was quieter than usual today.",
+     "ja": "金曜日で、今日のオフィスはいつもより静かだった。"
+    },
+    {
+     "en": "A lot of people are off later in the month, so we're wrapping things up.",
+     "ja": "月の後半は休みの人が多いので、みんな仕事を片付けている。"
+    },
+    {
+     "en": "This morning, I finally closed the deal I needed to hit my quota.",
+     "ja": "今朝、ノルマ達成に必要だった契約をついに決めた。"
+    },
+    {
+     "en": "I said \"Yes!\" out loud at my desk, and everyone laughed.",
+     "ja": "思わず席で「よし！」と声に出して言ってしまい、みんなに笑われた。"
+    },
+    {
+     "en": "In the afternoon, a client asked us to pull one engineer out of their project.",
+     "ja": "午後、あるお客さんから、エンジニアを1人プロジェクトから引き上げてほしいと言われた。"
+    },
+    {
+     "en": "Their budget for next year got cut, so there was nothing I could do.",
+     "ja": "来年の予算が削られたそうで、どうしようもなかった。"
+    },
+    {
+     "en": "I'll start looking for a new project for him on Monday.",
+     "ja": "月曜から彼の新しい案件を探し始めるつもりだ。"
+    },
+    {
+     "en": "After work, I went shopping for year-end gifts for my family.",
+     "ja": "仕事のあと、家族への年末のプレゼントを買いに行った。"
+    },
+    {
+     "en": "I ran a bit short of cash, so I had to stop at an ATM.",
+     "ja": "現金が少し足りなくなったので、ATMに寄らなければならなかった。"
+    },
+    {
+     "en": "Now I'm home, and I'm finally ready to relax this weekend.",
+     "ja": "やっと家に着いて、この週末はゆっくり休むつもりだ。"
+    }
+   ]
+  },
+  {
    "date": "2026-12-17",
    "title": "Year-End Party Night",
    "focus": "pull ... out of / quota / ran a bit short of / a great chance to catch up with / say out loud / do the same for",
@@ -1316,53 +1363,6 @@
     {
      "en": "Before that, as a TV assistant director, I gained experience moving projects forward with many people.",
      "ja": "その前はテレビのADとして、さまざまな人と協力してプロジェクトを前に進める経験を積みました。"
-    },
-    {
-     "en": "I'd love to use that experience to help promote films.",
-     "ja": "その経験を生かして、映画の宣伝に貢献したいと考えています。"
-    }
-   ]
-  },
-  {
-   "date": "2026-11-17",
-   "title": "Self-Introduction: Monthly Client Meetings",
-   "focus": "quota / work backwards from my goal / update them on our engineers' availability / learned about their upcoming projects early / last term's figures",
-   "sentences": [
-    {
-     "en": "Hi, thank you for having me today.",
-     "ja": "本日はお時間をいただき、ありがとうございます。"
-    },
-    {
-     "en": "I work in sales at an IT staffing company, placing engineers on our clients' projects.",
-     "ja": "IT人材サービスの会社で営業をしており、エンジニアをお客様のプロジェクトに配属しています。"
-    },
-    {
-     "en": "In this role, I learned to work backwards from my goal.",
-     "ja": "この仕事で、ゴールから逆算して考えることを身につけました。"
-    },
-    {
-     "en": "I realized that to hit my quota, I had to make more proposals.",
-     "ja": "ノルマを達成するには、提案数を増やす必要があると気づきました。"
-    },
-    {
-     "en": "So I put my energy into finding new clients and building stronger relationships with existing clients.",
-     "ja": "そこで、新規開拓と既存のお客様との深耕営業に力を注ぎました。"
-    },
-    {
-     "en": "For example, I met with each existing client monthly to update them on our engineers' availability.",
-     "ja": "たとえば、既存のお客様一社一社と毎月面談し、エンジニアの空き状況をお伝えしました。"
-    },
-    {
-     "en": "That way, I learned about their upcoming projects early and could propose sooner.",
-     "ja": "そうすることで、今後の案件を早めに把握でき、より早く提案できるようになりました。"
-    },
-    {
-     "en": "As a result, I achieved 120% of last term's figures.",
-     "ja": "その結果、前期比120%を達成しました。"
-    },
-    {
-     "en": "Before that, as a TV assistant director, I gained experience keeping projects moving with many people.",
-     "ja": "その前はテレビのADとして、多くの人と協力してプロジェクトを前に進める経験を積みました。"
     },
     {
      "en": "I'd love to use that experience to help promote films.",
