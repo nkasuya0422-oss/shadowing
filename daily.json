@@ -1,6 +1,53 @@
 {
  "entries": [
   {
+   "date": "2026-12-20",
+   "title": "Sunday Hot Pot at Home",
+   "focus": "I hadn't seen them in ages / a great chance to catch up with / ran a bit short of / pull ... out of / quota / say out loud",
+   "sentences": [
+    {
+     "en": "It's Sunday, and I invited two old friends over for hot pot tonight.",
+     "ja": "日曜日なので、今夜は古い友達を2人家に呼んで鍋をした。"
+    },
+    {
+     "en": "I hadn't seen them in ages, so I was really looking forward to it.",
+     "ja": "2人とはすごく久しぶりだったので、本当に楽しみにしていた。"
+    },
+    {
+     "en": "Honestly, a home party is a great chance to catch up with friends.",
+     "ja": "正直、家での集まりは友達と近況を話すのにぴったりの機会だ。"
+    },
+    {
+     "en": "I made way too much soup, but I ran a bit short of tofu.",
+     "ja": "スープは作りすぎたのに、豆腐が少し足りなかった。"
+    },
+    {
+     "en": "One friend said her company pulled her out of a busy store.",
+     "ja": "友達の1人は、会社に忙しい店舗から引き上げられたと言っていた。"
+    },
+    {
+     "en": "I told them about my quota and how close I am to hitting it.",
+     "ja": "僕は自分のノルマと、達成まであと少しだという話をした。"
+    },
+    {
+     "en": "Then I said out loud that I'd hit it before the year ends.",
+     "ja": "それから、年内に達成するって声に出して言った。"
+    },
+    {
+     "en": "Saying it out loud in front of friends made it feel more real.",
+     "ja": "友達の前で声に出して言うと、より現実味が増した。"
+    },
+    {
+     "en": "We talked until late, and it was great to hear how they're doing these days.",
+     "ja": "遅くまで話して、2人の最近の様子を聞けて本当に嬉しかった。"
+    },
+    {
+     "en": "I want to do this more often with the people I care about.",
+     "ja": "大切な人たちと、もっとこういう時間を持ちたい。"
+    }
+   ]
+  },
+  {
    "date": "2026-12-19",
    "title": "Year-End Cleaning Saturday",
    "focus": "say out loud / quota / ran a bit short of / pull ... out of / hear how they're doing these days / the people who are dear to me",
@@ -1324,45 +1371,6 @@
     {
      "en": "For now, I'll enjoy my dinner and get some rest this weekend.",
      "ja": "とりあえず夕飯を楽しんで、週末はしっかり休みます。"
-    }
-   ]
-  },
-  {
-   "date": "2026-11-19",
-   "title": "Catching Up on My Quota",
-   "focus": "ran a bit short of / quota / work backwards from my goal / say out loud / partner companies / pull ... out of",
-   "sentences": [
-    {
-     "en": "This month, I ran a bit short of my quota, so I changed my plan.",
-     "ja": "今月はノルマに少し届かなかったので、計画を変えました。"
-    },
-    {
-     "en": "I tried to work backwards from my goal instead of just working harder.",
-     "ja": "がむしゃらに頑張るのではなく、ゴールから逆算して考えてみました。"
-    },
-    {
-     "en": "I said the numbers out loud: how many placements I still need.",
-     "ja": "あと何件の稼働決定が必要か、数字を声に出して言ってみました。"
-    },
-    {
-     "en": "Then I made a point of calling two partner companies every morning.",
-     "ja": "それから、毎朝2社の協力会社に電話するようにしました。"
-    },
-    {
-     "en": "I also reached out to companies with capital of over 50 million yen.",
-     "ja": "資本金5,000万円以上の企業にも連絡を取りました。"
-    },
-    {
-     "en": "One of them had a project that came up sooner than I expected.",
-     "ja": "そのうちの1社で、思ったより早く案件が出てきました。"
-    },
-    {
-     "en": "Sadly, we had to pull one engineer out of another project last week.",
-     "ja": "残念ながら、先週は別の案件からエンジニアを1人引き上げなければなりませんでした。"
-    },
-    {
-     "en": "But I think this new project can make up for it.",
-     "ja": "でも、この新しい案件で取り返せると思います。"
     }
    ]
   }
