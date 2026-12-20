@@ -1,6 +1,49 @@
 {
  "entries": [
   {
+   "date": "2026-12-21",
+   "title": "A Busy Monday Before the Holidays",
+   "focus": "quota / say out loud / pull ... out of / ran a bit short of / for internal reasons",
+   "sentences": [
+    {
+     "en": "It's the last full week before the holidays, and the office feels busy.",
+     "ja": "年末の休み前、最後の丸一週間。オフィスは慌ただしい。"
+    },
+    {
+     "en": "In the morning meeting, my manager said out loud how far we are from our quota.",
+     "ja": "朝会で、部長がノルマまであとどれくらいかをはっきり口に出して言った。"
+    },
+    {
+     "en": "I already hit my own quota last week, so I offered to help my teammates.",
+     "ja": "自分のノルマは先週もう達成したので、チームのメンバーを手伝うと申し出た。"
+    },
+    {
+     "en": "Then a client asked us to pull one of our engineers out of their project in January.",
+     "ja": "そのあと、あるクライアントから、1月にうちのエンジニアを一人プロジェクトから引き上げてほしいと言われた。"
+    },
+    {
+     "en": "It was for internal reasons, so I spent the afternoon looking for a new project for him.",
+     "ja": "先方の社内事情だったので、午後は彼の新しい案件探しに費やした。"
+    },
+    {
+     "en": "I ran a bit short of time at lunch and just grabbed a rice ball.",
+     "ja": "お昼は少し時間が足りなくて、おにぎりをさっと買っただけだった。"
+    },
+    {
+     "en": "Tomorrow is the winter solstice, so I picked up some yuzu for a hot bath.",
+     "ja": "明日は冬至なので、お風呂に入れるゆずを買ってきた。"
+    },
+    {
+     "en": "Soaking in hot water is a nice way to end a long Monday.",
+     "ja": "熱いお湯につかるのは、長い月曜日を締めくくるのにぴったりだ。"
+    },
+    {
+     "en": "Before bed, I'll say out loud that this week is going to be a good one.",
+     "ja": "寝る前に、今週はいい週になると声に出して言おう。"
+    }
+   ]
+  },
+  {
    "date": "2026-12-20",
    "title": "Sunday Hot Pot at Home",
    "focus": "I hadn't seen them in ages / a great chance to catch up with / ran a bit short of / pull ... out of / quota / say out loud",
@@ -1328,49 +1371,6 @@
     {
      "en": "Next week, I'll keep practicing on my way to work.",
      "ja": "来週は、通勤中も練習を続けよう。"
-    }
-   ]
-  },
-  {
-   "date": "2026-11-20",
-   "title": "Halfway There on Friday Night",
-   "focus": "quota / I'm halfway there / ran a bit short of / pull ... out of / work backwards from my goal / later in the month",
-   "sentences": [
-    {
-     "en": "It's Friday night, and I'm finally cooking dinner at home.",
-     "ja": "金曜の夜、やっと家で夕飯を作っています。"
-    },
-    {
-     "en": "My quota this month is four placements, and I'm halfway there.",
-     "ja": "今月のノルマは稼働決定4件で、半分まで来ています。"
-    },
-    {
-     "en": "Last month, I ran a bit short of my quota, so I can't relax yet.",
-     "ja": "先月はノルマに少し届かなかったので、まだ気は抜けません。"
-    },
-    {
-     "en": "On Tuesday, we had to pull an engineer out of a project for internal reasons.",
-     "ja": "火曜日、会社都合でエンジニアを1人案件から引き上げなければなりませんでした。"
-    },
-    {
-     "en": "That hurt, but I worked backwards from my goal and made a new plan.",
-     "ja": "痛かったけれど、ゴールから逆算して新しい計画を立てました。"
-    },
-    {
-     "en": "I'm aiming to close two more placements later in the month.",
-     "ja": "月の後半に、あと2件の稼働決定を取るつもりです。"
-    },
-    {
-     "en": "Compared with last term's figures, my numbers still look pretty good.",
-     "ja": "前期の数字と比べると、まだかなりいい数字です。"
-    },
-    {
-     "en": "I also have an informal chat with another company next week.",
-     "ja": "来週は別の会社とのカジュアル面談もあります。"
-    },
-    {
-     "en": "For now, I'll enjoy my dinner and get some rest this weekend.",
-     "ja": "とりあえず夕飯を楽しんで、週末はしっかり休みます。"
     }
    ]
   }
