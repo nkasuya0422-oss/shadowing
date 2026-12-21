@@ -1,6 +1,49 @@
 {
  "entries": [
   {
+   "date": "2026-12-22",
+   "title": "An Online Chat After Work",
+   "focus": "It came up sooner than I expected / stop by / say out loud / quota / ran a bit short of / Words have power",
+   "sentences": [
+    {
+     "en": "I had an informal chat with a company online this evening.",
+     "ja": "今夜、ある会社とオンラインでカジュアル面談をした。"
+    },
+    {
+     "en": "It came up sooner than I expected, so I only had one day to prepare.",
+     "ja": "思ったより早く決まったので、準備する時間は1日しかなかった。"
+    },
+    {
+     "en": "After work, I stopped by a quiet café to go over my notes.",
+     "ja": "仕事のあと、静かなカフェに寄ってメモを見直した。"
+    },
+    {
+     "en": "I couldn't say my answers out loud there, so I practiced on the walk home.",
+     "ja": "そこでは答えを声に出して言えなかったので、帰り道に歩きながら練習した。"
+    },
+    {
+     "en": "They asked about my job, and I told them how I hit my quota this month.",
+     "ja": "仕事について聞かれたので、今月どうやってノルマを達成したかを話した。"
+    },
+    {
+     "en": "I ran a bit short of time at the end, but I still asked two good questions.",
+     "ja": "最後は少し時間が足りなくなったけど、それでもいい質問を2つできた。"
+    },
+    {
+     "en": "They want to talk again in January, and I'm really happy about that.",
+     "ja": "1月にまた話したいと言ってもらえて、本当に嬉しい。"
+    },
+    {
+     "en": "Last month, I told a friend that I'd find a job I love.",
+     "ja": "先月、大好きになれる仕事を見つけるって友達に話していた。"
+    },
+    {
+     "en": "Words have power, so maybe I'm slowly speaking it into existence.",
+     "ja": "言葉には力があるから、少しずつそれを現実にしているのかもしれない。"
+    }
+   ]
+  },
+  {
    "date": "2026-12-21",
    "title": "A Busy Monday Before the Holidays",
    "focus": "quota / say out loud / pull ... out of / ran a bit short of / for internal reasons",
@@ -1328,49 +1371,6 @@
     {
      "en": "For now, I'm going to enjoy my curry and relax tonight.",
      "ja": "とりあえず今夜はカレーを楽しんで、ゆっくりしよう。"
-    }
-   ]
-  },
-  {
-   "date": "2026-11-21",
-   "title": "Getting Ready for an Informal Chat",
-   "focus": "sooner than I expected / say out loud / ran a bit short of / quota / pull ... out of",
-   "sentences": [
-    {
-     "en": "It's Saturday morning, and I'm having coffee at my kitchen table.",
-     "ja": "土曜日の朝、キッチンのテーブルでコーヒーを飲んでいる。"
-    },
-    {
-     "en": "Yesterday, my recruiter called me about an informal chat next Tuesday.",
-     "ja": "昨日、転職エージェントから来週火曜のカジュアル面談について電話があった。"
-    },
-    {
-     "en": "It came up sooner than I expected, so I need to prepare this weekend.",
-     "ja": "思ったより早く決まったので、この週末に準備しないといけない。"
-    },
-    {
-     "en": "I wrote down my answers and practiced saying them out loud.",
-     "ja": "答えを書き出して、声に出して言う練習をした。"
-    },
-    {
-     "en": "At first, I ran a bit short of examples to back up my answers.",
-     "ja": "最初は、答えを裏付ける具体例が少し足りなかった。"
-    },
-    {
-     "en": "So I added a story about how I handle my monthly quota.",
-     "ja": "だから、毎月のノルマにどう取り組んでいるかの話を加えた。"
-    },
-    {
-     "en": "I also explained the time we had to pull an engineer out of a project.",
-     "ja": "エンジニアを案件から引き上げなければならなかった時のことも説明した。"
-    },
-    {
-     "en": "Saying it out loud helped me see what I really want to say.",
-     "ja": "声に出してみると、本当に言いたいことが見えてきた。"
-    },
-    {
-     "en": "Next week, I'll keep practicing on my way to work.",
-     "ja": "来週は、通勤中も練習を続けよう。"
     }
    ]
   }
