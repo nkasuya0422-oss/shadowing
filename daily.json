@@ -1,6 +1,53 @@
 {
  "entries": [
   {
+   "date": "2026-12-23",
+   "title": "Christmas Shopping After Work",
+   "focus": "pull ... out of / quota / It had been a while since / heartwarming / ran a bit short of / say out loud",
+   "sentences": [
+    {
+     "en": "Christmas is only two days away, so I went shopping after work tonight.",
+     "ja": "クリスマスまであと2日なので、今夜は仕事のあと買い物に行った。"
+    },
+    {
+     "en": "Before that, I had to pull one of our staff out of a client's office.",
+     "ja": "その前に、うちのスタッフを1人、取引先のオフィスから引き上げなければならなかった。"
+    },
+    {
+     "en": "It wasn't easy, but I'm still on track to hit my quota this month.",
+     "ja": "簡単ではなかったけど、今月のノルマはまだ達成できそうだ。"
+    },
+    {
+     "en": "On the way to the mall, I got a message from an old friend.",
+     "ja": "ショッピングモールへ向かう途中、昔の友達からメッセージが来た。"
+    },
+    {
+     "en": "It had been a while since I'd heard from her, so it made my day.",
+     "ja": "彼女から連絡が来るのは久しぶりだったので、すごく嬉しかった。"
+    },
+    {
+     "en": "Her message was short, but it was really heartwarming.",
+     "ja": "短いメッセージだったけど、本当に心温まるものだった。"
+    },
+    {
+     "en": "At the store, I ran a bit short of cash and had to use my card.",
+     "ja": "お店で現金が少し足りなくなって、カードを使うことになった。"
+    },
+    {
+     "en": "I picked out a few small gifts for my family.",
+     "ja": "家族にちょっとしたプレゼントをいくつか選んだ。"
+    },
+    {
+     "en": "Walking home, I said out loud, \"This year went by so fast.\"",
+     "ja": "歩いて帰りながら、「今年は本当にあっという間だったな」と声に出して言った。"
+    },
+    {
+     "en": "Tonight I'll wrap everything and finally write back to my friend.",
+     "ja": "今夜は全部ラッピングして、ようやく友達に返信するつもりだ。"
+    }
+   ]
+  },
+  {
    "date": "2026-12-22",
    "title": "An Online Chat After Work",
    "focus": "It came up sooner than I expected / stop by / say out loud / quota / ran a bit short of / Words have power",
@@ -1328,49 +1375,6 @@
     {
      "en": "Okay, coffee first, and then let's get this week started.",
      "ja": "よし、まずコーヒーを飲んで、今週をスタートしよう。"
-    }
-   ]
-  },
-  {
-   "date": "2026-11-22",
-   "title": "Sunday Curry and Next Week's Plan",
-   "focus": "ran a bit short of / quota / work backwards from my goal / say out loud / pull ... out of",
-   "sentences": [
-    {
-     "en": "It's Sunday afternoon, and I just got back from the supermarket.",
-     "ja": "日曜の午後で、スーパーから帰ってきたところだ。"
-    },
-    {
-     "en": "I wanted to make curry, but I ran a bit short of onions.",
-     "ja": "カレーを作りたかったけど、玉ねぎが少し足りなかった。"
-    },
-    {
-     "en": "So I just used what I had, and it still tasted pretty good.",
-     "ja": "だから家にあるもので作ったけど、それでも結構おいしかった。"
-    },
-    {
-     "en": "While it was cooking, I started thinking about my quota for next week.",
-     "ja": "煮込んでいる間、来週のノルマについて考え始めた。"
-    },
-    {
-     "en": "I worked backwards from my goal and listed the calls I need to make.",
-     "ja": "目標から逆算して、かけるべき電話をリストにした。"
-    },
-    {
-     "en": "Then I said my plan out loud so I wouldn't forget it.",
-     "ja": "それから忘れないように、計画を声に出して言った。"
-    },
-    {
-     "en": "One worry is a client who might pull an engineer out of a project.",
-     "ja": "心配なのは、エンジニアを案件から引き上げるかもしれない顧客がいることだ。"
-    },
-    {
-     "en": "If that happens, I'll need one more placement to make up for it.",
-     "ja": "もしそうなったら、その分を埋めるためにもう1件稼働決定が必要になる。"
-    },
-    {
-     "en": "For now, I'm going to enjoy my curry and relax tonight.",
-     "ja": "とりあえず今夜はカレーを楽しんで、ゆっくりしよう。"
     }
    ]
   }
