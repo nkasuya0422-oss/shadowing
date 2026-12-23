@@ -1,6 +1,53 @@
 {
  "entries": [
   {
+   "date": "2026-12-24",
+   "title": "Christmas Eve at Work",
+   "focus": "quota / say out loud / pull ... out of / ran a bit short of / catch up with / do the same for",
+   "sentences": [
+    {
+     "en": "It's Christmas Eve, but in Japan it's just a normal workday for me.",
+     "ja": "今日はクリスマスイブだけど、日本では僕にとって普通の仕事の日だ。"
+    },
+    {
+     "en": "This morning, I checked our quota this month one more time.",
+     "ja": "今朝、今月のノルマをもう一度確認した。"
+    },
+    {
+     "en": "We're really close, so I said out loud, \"We can do this.\"",
+     "ja": "あと少しなので、「いける」と声に出して言った。"
+    },
+    {
+     "en": "Then a client called and said they had to pull one of our engineers out of a project.",
+     "ja": "すると顧客から電話があり、うちのエンジニア1人をプロジェクトから引き上げないといけないと言われた。"
+    },
+    {
+     "en": "That wasn't the news I wanted to hear right before the holidays.",
+     "ja": "休みの直前に聞きたい知らせではなかった。"
+    },
+    {
+     "en": "Luckily, another client asked about our engineers' availability in the afternoon.",
+     "ja": "幸い、午後に別の顧客からエンジニアの空き状況について問い合わせがあった。"
+    },
+    {
+     "en": "On the way home, the cake shop ran a bit short of strawberry cakes, so I got a chocolate one.",
+     "ja": "帰り道、ケーキ屋さんのいちごのケーキが少し足りなかったので、チョコのケーキを買った。"
+    },
+    {
+     "en": "At home, I caught up with my family over a video call.",
+     "ja": "家で、家族とビデオ通話で近況を話した。"
+    },
+    {
+     "en": "My parents had sent me a small gift, which was really heartwarming.",
+     "ja": "両親が小さなプレゼントを送ってくれていて、本当に心温まった。"
+    },
+    {
+     "en": "Next year, I want to do the same for the people I care about.",
+     "ja": "来年は、自分も大切な人たちに同じことをしたい。"
+    }
+   ]
+  },
+  {
    "date": "2026-12-23",
    "title": "Christmas Shopping After Work",
    "focus": "pull ... out of / quota / It had been a while since / heartwarming / ran a bit short of / say out loud",
@@ -1328,53 +1375,6 @@
     {
      "en": "Now I just want a hot bath and an early night.",
      "ja": "今はとにかく熱いお風呂に入って、早く寝たい。"
-    }
-   ]
-  },
-  {
-   "date": "2026-11-23",
-   "title": "Monday Morning Train",
-   "focus": "ran a bit short of / quota / last term's figures / pull ... out of / say out loud",
-   "sentences": [
-    {
-     "en": "It's Monday morning, and I'm on a crowded train to the office.",
-     "ja": "月曜の朝、混んだ電車で会社に向かっている。"
-    },
-    {
-     "en": "I ran a bit short of time, so I skipped breakfast today.",
-     "ja": "少し時間が足りなくて、今日は朝ごはんを抜いた。"
-    },
-    {
-     "en": "We have a team meeting at ten to go over our quotas.",
-     "ja": "10時にチームミーティングがあって、ノルマを確認する。"
-    },
-    {
-     "en": "Our quota this month is tight, but I'm still on track.",
-     "ja": "今月のノルマは厳しいけど、まだ順調だ。"
-    },
-    {
-     "en": "My manager will probably compare our numbers with last term's figures.",
-     "ja": "上司はたぶん、私たちの数字を前期の実績と比べるだろう。"
-    },
-    {
-     "en": "One client is thinking about pulling an engineer out of a project.",
-     "ja": "あるお客さんが、エンジニアを案件から引き上げることを考えている。"
-    },
-    {
-     "en": "If they do, I'll have to find him a new project quickly.",
-     "ja": "もしそうなったら、すぐに彼の新しい案件を見つけないといけない。"
-    },
-    {
-     "en": "After I get off the train, I'll say my talking points out loud.",
-     "ja": "電車を降りたら、話すポイントを声に出して言ってみよう。"
-    },
-    {
-     "en": "It feels a little silly, but it really helps me stay calm.",
-     "ja": "ちょっと恥ずかしいけど、落ち着くのにすごく役立つ。"
-    },
-    {
-     "en": "Okay, coffee first, and then let's get this week started.",
-     "ja": "よし、まずコーヒーを飲んで、今週をスタートしよう。"
     }
    ]
   }
