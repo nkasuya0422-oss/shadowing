@@ -239,6 +239,10 @@ audio{width:100%;height:40px}
         <div class="field"><label for="repGap">くり返しの間</label>
           <select id="repGap"><option value="800">短め（0.8秒）</option><option value="1500" selected>ふつう（1.5秒）</option><option value="3000">長め（3秒）</option></select></div>
       </div>
+      <div id="recOpts" hidden>
+        <label class="toggle"><input type="checkbox" id="noPhones"> イヤホンなしで録音する</label>
+        <div class="sub">ふだんはオフのままで。オンにするとお手本の音が混ざりにくくなりますが、弱い音が削られて判定が粗くなります。</div>
+      </div>
       <div class="sub" id="modeNote"></div>
       <div class="speed"><label for="rate">スピード</label><input type="range" id="rate" min="0.6" max="1.2" step="0.05" value="0.9"><output id="rateOut">0.90×</output></div>
       <div class="field" id="voiceField"><label for="voice">お手本の声</label><select id="voice"></select>

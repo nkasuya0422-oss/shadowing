@@ -343,11 +343,19 @@ function releaseMic(){
 }
 document.addEventListener("visibilitychange", () => { if (document.hidden && !session) releaseMic(); });
 window.addEventListener("pagehide", () => releaseMic());
-async function getMic(){
-  if (micStream && micStream.getAudioTracks().some(t => t.readyState === "live")) return micStream;
-  micStream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true, noiseSuppression:true, autoGainControl:true}});
+/* raw = the voice as it is: noise reduction and auto volume shave off weak vowels and final consonants,
+   which are exactly what shadowing is judged on. Needs earphones, or the model leaks into the take. */
+let micRaw = false;
+async function getMic(raw = false){
+  if (micStream && micRaw === raw && micStream.getAudioTracks().some(t => t.readyState === "live")) return micStream;
+  releaseMic();
+  const clean = !raw;
+  micStream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:clean, noiseSuppression:clean, autoGainControl:clean}});
+  micRaw = raw;
   return micStream;
 }
+$("noPhones").checked = store.get("noPhones", false);
+$("noPhones").addEventListener("change", e => store.set("noPhones", e.target.checked));
 
 async function startSession(){
   if (session) return;
@@ -356,13 +364,13 @@ async function startSession(){
   try { $("status").textContent = "準備中"; await prepareModel(); }
   catch(e){ $("recBtn").disabled = false; $("status").textContent = "待機中"; azError(e); return; }
   let stream;
-  try { stream = await getMic(); }
+  try { stream = await getMic(!$("noPhones").checked); }
   catch(e){ $("recBtn").disabled = false; $("status").textContent = "マイク不可"; toast("マイクを使えませんでした。iPhoneの 設定 → Safari → マイク を「許可」にして、もう一度試してください。"); return; }
   if (actx && actx.state !== "running"){ try { await actx.resume(); } catch(e){} }
   const mime = pickMime();
   if (mime === null){ $("recBtn").disabled = false; toast("このブラウザは録音に対応していません。"); return; }
 
-  const s = {chunks: [], starts: [], stopping: false, script: JSON.parse(JSON.stringify(current)), rate: Number($("rate").value), file: !!modelUrl, voice: $("voice").value};
+  const s = {chunks: [], starts: [], stopping: false, script: JSON.parse(JSON.stringify(current)), rate: Number($("rate").value), file: !!modelUrl, modelUrl, voice: $("voice").value};
   session = s; $("recBtn").disabled = false; setRecUI(true);
   try { wakeLock = await navigator.wakeLock?.request("screen"); } catch(e){}
   s.rec = mime ? new MediaRecorder(stream, {mimeType: mime}) : new MediaRecorder(stream);
@@ -393,7 +401,7 @@ async function finishSession(){
   session = null; setRecUI(false);
   if (!s.chunks.length){ toast("録音できませんでした。マイクの許可を確認してください。"); return; }
   const blob = new Blob(s.chunks, {type: s.chunks[0].type || "audio/mp4"});
-  takes.unshift({id: Date.now(), blob, url: URL.createObjectURL(blob), starts: s.starts, end: s.end, script: s.script, rate: s.rate, file: s.file,
+  takes.unshift({id: Date.now(), blob, url: URL.createObjectURL(blob), starts: s.starts, end: s.end, script: s.script, rate: s.rate, file: s.file, modelUrl: s.modelUrl, voice: s.voice,
     when: new Date().toLocaleTimeString("ja-JP", {hour:"2-digit", minute:"2-digit"})});
   while (takes.length > 5){ const t = takes.pop(); URL.revokeObjectURL(t.url); }
   renderTakes();
@@ -417,6 +425,7 @@ function setMode(m){
   mode = m; store.set("mode", m);
   document.querySelectorAll("#modeSeg button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.m === m)));
   $("repeatOpts").hidden = m !== "repeat";
+  $("recOpts").hidden = m === "repeat";
   $("script").classList.toggle("repeat-mode", m === "repeat");
   $("modeNote").textContent = m === "repeat"
     ? "止めるまでお手本をくり返します。録音はしません。文をタップすると、その文から（または、その文だけ）くり返します。"
@@ -617,6 +626,21 @@ function wav(samples, sr = 16000){
   for (let i = 0; i < samples.length; i++){ const x = Math.max(-1, Math.min(1, samples[i])); v.setInt16(44 + i*2, x < 0 ? x * 0x8000 : x * 0x7fff, true); }
   return new Blob([b], {type: "audio/wav"});
 }
+/* bring a quiet raw recording up to a normal level (the whole take by the same amount, so word-to-word loudness is kept) */
+function normalizeLevel(pcm){
+  const bins = new Uint32Array(1001);
+  for (let i = 0; i < pcm.length; i++) bins[Math.min(1000, Math.round(Math.abs(pcm[i]) * 1000))]++;
+  let left = pcm.length * 0.001, p = 1000;
+  while (p > 0 && (left -= bins[p]) > 0) p--;
+  const top = p / 1000;
+  if (top < 0.002) throw new Error("quiet");
+  const gain = Math.min(20, 0.5 / top);
+  if (gain <= 1) return pcm;
+  const out = new Float32Array(pcm.length);
+  for (let i = 0; i < pcm.length; i++) out[i] = pcm[i] * gain;
+  return out;
+}
+let assessLevel = 0;
 const b64 = s => btoa(unescape(encodeURIComponent(s)));
 async function assess(wavBlob, refText){
   const c = az();
@@ -627,10 +651,44 @@ async function assess(wavBlob, refText){
     body: wavBlob
   });
   const base = {ReferenceText: refText, GradingSystem: "HundredMark", Granularity: "Phoneme", Dimension: "Comprehensive", EnableMiscue: "True"};
-  let res = await call(Object.assign({EnableProsodyAssessment: "True", PhonemeAlphabet: "IPA"}, base));
-  if (res.status === 400) res = await call(base);                 // older regions/params: fall back to the basics
+  const full = {EnableProsodyAssessment: "True", PhonemeAlphabet: "IPA"};
+  const levels = [Object.assign({NBestPhonemeCount: 5}, full, base), Object.assign({}, full, base), base];
+  let res, busyTries = 0;
+  for (;;){                                                       // if a region rejects an option (400), step down and remember
+    res = await call(levels[assessLevel]);
+    if (res.status === 429 && busyTries++ < 3){ await wait(4000 * busyTries); continue; }   // free tier: too many requests in a row
+    if (res.status !== 400 || assessLevel === levels.length - 1) break;
+    assessLevel++;
+  }
   if (!res.ok) throw new Error("stt " + res.status);
   return Coach.parseAzure(await res.json());
+}
+
+/* The model voice, measured by the same Azure assessment as the learner. Each sentence is measured once
+   per voice and speed, then kept on the device, so the free quota is hardly touched. */
+async function modelRef(take, text){
+  const store_ = store.get("modelref", {});
+  try {
+    if (take.file){
+      if (!take.modelUrl) return null;
+      const pcm = await decode16k(await (await fetch(take.modelUrl)).blob());
+      if (pcm.length > 16000 * 30) return null;
+      const res = await assess(wav(pcm), text);
+      return res.ok ? Coach.compactRef({words: Coach.addLevels(pcm, res.words)}, 1 / take.rate) : null;
+    }
+    const voice = take.voice && take.voice.startsWith("az:") ? take.voice.slice(3) : AZ_VOICES[0][0];
+    const key = `1|${voice}|${take.rate}|${text}`;
+    if (store_[key]){ return store_[key]; }
+    const pcm = await decode16k(await (await fetch(await azClip(text, voice, take.rate))).blob());
+    const res = await assess(wav(pcm), text);
+    if (!res.ok) return null;
+    const ref = Coach.compactRef({words: Coach.addLevels(pcm, res.words)});
+    store_[key] = ref;
+    const keys = Object.keys(store_);
+    keys.slice(0, Math.max(0, keys.length - 100)).forEach(k => delete store_[k]);   // newest 100 sentences
+    store.set("modelref", store_);
+    return ref;
+  } catch(e){ return null; }                                      // fall back to the fixed limits; the take is still judged
 }
 
 async function submit(take){
@@ -640,7 +698,7 @@ async function submit(take){
   const prog = (p, t) => { $("progFill").style.width = Math.round(p * 100) + "%"; $("progText").textContent = t; };
   try {
     prog(0.05, "録音を読み込み中…");
-    const pcm = await decode16k(take.blob);
+    const pcm = normalizeLevel(await decode16k(take.blob));
     const dur = pcm.length / 16000, sents = take.script.sentences;
     let segs;
     if (!take.file && take.starts.length === sents.length && take.starts.every(x => typeof x === "number")){
@@ -659,8 +717,10 @@ async function submit(take){
       prog(0.1 + 0.85 * i / segs.length, `${i+1}/${segs.length}文目を評価中…`);
       const clip = pcm.subarray(Math.floor(g.a * 16000), Math.floor(g.b * 16000));
       const res = await assess(wav(clip), g.text);
-      const j = Coach.judgeSentence(g.text, res, take.rate);
-      out.push({en: g.text, ja: g.ja, a: g.a, b: g.b, scores: res.scores, heard: res.display,
+      Coach.addLevels(clip, res.words);
+      prog(0.1 + 0.85 * (i + 0.5) / segs.length, `${i+1}/${segs.length}文目をお手本と比較中…`);
+      const j = Coach.judgeSentence(g.text, res, take.rate, await modelRef(take, g.text));
+      out.push({en: g.text, ja: g.ja, a: g.a, b: g.b, scores: res.scores, heard: res.display, byModel: j.byModel, tempo: j.tempo,
         tok: j.map.map(w => w ? {acc: w.acc, err: w.err} : {acc: null, err: "Omission"}),
         findings: j.findings.map(f => ({type: f.type, i: f.i, j: f.j, status: f.status, label: f.label, msg: f.msg, tip: f.tip,
           metric: typeof f.metric === "number" ? +f.metric.toFixed(2) : null, target: f.target, unit: f.unit, better: f.better}))});
@@ -677,6 +737,7 @@ async function submit(take){
     const m = String(e && e.message || e);
     $("reportCard").hidden = false;
     $("reportCard").innerHTML = `<h2>添削できませんでした</h2><div class="err">${esc(
+      m === "quiet" ? "録音がほとんど無音でした。マイクの許可とイヤホンの接続を確認して、もう一度録音してください。" :
       m === "long" ? "音声ファイル教材は30秒以内のものだけ添削できます。短く切った音声で試してください。" :
       /401|403/.test(m) ? "Azureのキーかリージョンが違うようです。設定タブで確認してください。" :
       /429/.test(m) ? "Azureの利用制限に達しました。少し待ってからもう一度提出してください。" :
@@ -731,12 +792,13 @@ function trackProgress(report, script){
     if (is.resolved) return;
     const c = cur[id];
     let st = "ok", metric = null;
-    if (c){ st = c.status; metric = c.metric; }
+    if (c){ st = c.status; metric = c.metric; is.target = c.target; is.unit = c.unit; }
     else if (is.type === "pron" || is.type === "omit"){
       const tk = report.sentences[is.k] && report.sentences[is.k].tok[is.i];
       const good = tk && tk.err !== "Omission" && typeof tk.acc === "number" && tk.acc >= 70;
       st = good ? "ok" : "ng"; metric = tk && typeof tk.acc === "number" ? tk.acc : null;
     }
+    if (st === "info"){ is.resolved = true; return; }              // no longer judged here: neither fixed nor failed
     const prev = is.last;
     is.last = metric;
     if (st === "ng" || st === "warn"){
@@ -795,6 +857,12 @@ function progressHTML(p){
 }
 
 /* ---------- report ---------- */
+function basis(r){
+  const n = r.sentences.filter(s => s.byModel).length;
+  if (!n) return "つながりと弱形は、固定の目安で判定しています。";
+  return "つながりと弱形は、お手本の声と比べて判定しています（全体の話す速さの差はそろえてあります）。" +
+    (n < r.sentences.length ? `お手本を測れなかった${r.sentences.length - n}文は固定の目安です。` : "");
+}
 const ICON = {ng:"✗", warn:"△", ok:"✓", info:"i"};
 function renderReport(r){
   const card = $("reportCard"); card.hidden = false; card.innerHTML = "";
@@ -803,6 +871,7 @@ function renderReport(r){
   card.insertAdjacentHTML("beforeend", `<div class="hd row" style="justify-content:space-between"><h2>${esc(r.title)}</h2><span class="sub">${esc(r.date)}・${r.rate.toFixed(2)}×</span></div>
     <div class="tiles">${tile(t.pron,"総合",true)}${tile(t.acc,"正確さ")}${tile(t.flu,"流暢さ")}${tile(t.pros,"抑揚")}${tile(t.comp,"完全さ")}</div>
     <div class="sub">直したいところ ${ng}か所。赤い ‿ はつながっていない所、色の付いた語は発音が崩れた語です。</div>
+    <div class="sub">${basis(r)}</div>
     <label class="toggle"><input type="checkbox" id="showAll"> できている所も表示</label>${progressHTML(r.progress)}`);
   const audioUrl = takeAudio.get(r.id);
   let player = null;
@@ -842,7 +911,7 @@ function renderReport(r){
       li.innerHTML = `<span class="ic">✓</span><span>この文はよく言えています</span>`; ul.appendChild(li);
     }
     sec.appendChild(ul);
-    if (s.heard){ const h = document.createElement("div"); h.className = "sub"; h.textContent = "聞き取り: " + s.heard; sec.appendChild(h); }
+    if (s.heard){ const h = document.createElement("div"); h.className = "sub"; h.textContent = "聞き取り: " + s.heard + (s.tempo ? `（話す長さはお手本の${s.tempo.toFixed(2)}倍）` : ""); sec.appendChild(h); }
     card.appendChild(sec);
   });
   const cb = document.createElement("button"); cb.className = "btn ghost"; cb.textContent = "Claudeにもっと詳しく聞く（コピー）";

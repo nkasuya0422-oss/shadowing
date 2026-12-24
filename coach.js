@@ -126,7 +126,13 @@ function parseAzure(json) {
       word: w.Word, n: norm(w.Word), acc: p.AccuracyScore, err: p.ErrorType || "None",
       off: (w.Offset || 0) / 1e7, dur: (w.Duration || 0) / 1e7,
       breakErr: (fb.Break && fb.Break.ErrorTypes) || [], intoErr: (fb.Intonation && fb.Intonation.ErrorTypes) || [],
-      phon: (w.Phonemes || []).map(ph => ({p: ph.Phoneme, acc: (ph.PronunciationAssessment || ph).AccuracyScore}))
+      phon: (w.Phonemes || []).map(ph => {
+        const q = ph.PronunciationAssessment || ph;
+        const o = {p: ph.Phoneme, acc: q.AccuracyScore};
+        const nb = q.NBestPhonemes || ph.NBestPhonemes;            // what it actually sounded like (en-US only)
+        if (Array.isArray(nb) && nb.length) o.nb = nb.map(x => ({p: x.Phoneme, s: x.Score})).filter(x => x.p).sort((a, b) => b.s - a.s);
+        return o;
+      })
     };
   });
   return {ok:true, display: nb.Display || "", words,
@@ -176,11 +182,109 @@ const PH = [
 ];
 const phTip = p => { for (const [re, name, tip] of PH) if (re.test(p)) return {name, tip}; return {name: p, tip: "この音が崩れています"}; };
 
+/* ---------- comparing with the model voice ---------- */
+/* loudness of each word in dB (room noise removed), using the word times Azure returned */
+function addLevels(pcm, words, sr) {
+  sr = sr || 16000;
+  const F = Math.round(sr * 0.02), pow = [];
+  for (let i = 0; i + F <= pcm.length; i += F) { let e = 0; for (let k = i; k < i + F; k++) e += pcm[k] * pcm[k]; pow.push(e / F); }
+  if (!pow.length) return words;
+  const noise = pow.slice().sort((a, b) => a - b)[Math.floor(pow.length * 0.1)];
+  words.forEach(w => {
+    const a = Math.max(0, Math.floor(w.off * sr)), b = Math.min(pcm.length, Math.floor((w.off + w.dur) * sr));
+    if (b - a < sr * 0.02) return;
+    let e = 0; for (let k = a; k < b; k++) e += pcm[k] * pcm[k];
+    w.db = +(10 * Math.log10(Math.max(e / (b - a) - noise, 1e-9))).toFixed(1);
+  });
+  return words;
+}
+/* keep only what judging needs, so a measured model voice can be stored on the device */
+function compactRef(res, scale) {
+  const x = scale || 1, r3 = v => +(v * x).toFixed(3);
+  return {words: res.words.filter(w => w.err !== "Insertion").map(w => ({
+    n: w.n, err: w.err, acc: w.acc, off: r3(w.off), dur: r3(w.dur), db: w.db, breakErr: w.breakErr.length ? w.breakErr : [], intoErr: [],
+    phon: w.phon.map(q => ({p: q.p, top: q.nb && q.nb[0] ? q.nb[0].p : undefined}))
+  }))};
+}
+const median = a => { const b = a.slice().sort((x, y) => x - y), n = b.length; return n ? (n % 2 ? b[(n-1)/2] : (b[n/2-1] + b[n/2]) / 2) : null; };
+const said = w => w && w.err !== "Omission" && w.dur > 0;
+const SCHWA = /^(ə|ɚ|ɝ|ɪ|ʊ|ʌ|ɨ|ɐ|ax|axr|ih|uh|er|ah)$/;
+const FULL = /^(i|iː|iy|u|uː|uw|æ|ae|ɑ|ɒ|aa|ɔ|ao|ɛ|eh|eɪ|ey|oʊ|ow|aɪ|ay|aʊ|aw|ɔɪ|oy)$/;
+/* lines the model up with the script and works out how much slower or faster the learner spoke overall */
+function prepareRef(toks, marks, map, ref) {
+  if (!ref || !ref.words || !ref.words.length) return null;
+  const rmap = align(toks, ref.words).map;
+  if (rmap.filter(said).length < toks.length * 0.7) return null;      // the model itself was not measured well
+  const weak = new Set(marks.filter(m => m.type === "weak").map(m => m.i));
+  const both = toks.map((t, i) => i).filter(i => said(map[i]) && said(rmap[i]));
+  const strong = both.filter(i => !weak.has(i));
+  let k = 1;
+  if (strong.length >= 3) k = median(strong.map(i => map[i].dur / rmap[i].dur));
+  else if (both.length) k = both.reduce((a, i) => a + map[i].dur, 0) / both.reduce((a, i) => a + rmap[i].dur, 0);
+  const base = m => median(strong.filter(i => typeof map[i].db === "number" && typeof rmap[i].db === "number").map(i => m[i].db));
+  return {map: rmap, weak, tempo: Math.min(1.8, Math.max(0.6, k)), userDb: base(map), refDb: base(rmap)};
+}
+const r2 = v => v.toFixed(2);
+function judgeWeak(f, wa, rw, R) {
+  const u = wa.dur / R.tempo, r = rw.dur, target = Math.max(r * 1.4, r + 0.05);
+  const loud = typeof wa.db === "number" && typeof rw.db === "number" && R.userDb != null && R.refDb != null
+    && (wa.db - R.userDb) - (rw.db - R.refDb) > 6;
+  let vowel = null;
+  if (wa.phon.length === rw.phon.length) wa.phon.forEach((q, i) => {
+    const top = q.nb && q.nb[0] && q.nb[0].p, model = rw.phon[i].top;
+    if (!vowel && top && model && FULL.test(top) && SCHWA.test(model)) vowel = top;
+  });
+  const extra = [loud ? "音が大きめ" : "", vowel ? `母音が「${vowel}」とはっきりしすぎ` : ""].filter(Boolean).join("、");
+  const nums = `お手本${r2(r)}秒／あなた${r2(u)}秒`;
+  f.unit = "秒"; f.better = "lower"; f.metric = u; f.target = +target.toFixed(2);
+  if (u > target) {
+    f.status = u > target * 1.3 ? "ng" : "warn";
+    f.msg = `お手本の約${(u / r).toFixed(1)}倍の長さ（${nums}）${extra ? "。" + extra : ""}。もっと短く、軽く`;
+  } else if (extra) {
+    f.status = "warn"; f.metric = null; f.target = undefined;
+    f.msg = `長さはお手本どおり。ただ${extra}。力を抜いて小さく`;
+  } else { f.status = "ok"; f.msg = `お手本どおりの短さ（${nums}）`; }
+}
+function judgeJoin(f, m, map, R) {
+  const wa = map[m.i], wb = map[m.j], ra = R.map[m.i], rb = R.map[m.j];
+  const g = Math.max(0, wb.off - wa.off - wa.dur) / R.tempo, rg = Math.max(0, rb.off - ra.off - ra.dur);
+  const refBrk = rb.breakErr.includes("UnexpectedBreak"), brk = wb.breakErr.includes("UnexpectedBreak") && !refBrk;
+  const span = (wb.off + wb.dur - wa.off) / R.tempo, rs = rb.off + rb.dur - ra.off;
+  f.unit = "秒"; f.better = "lower";
+  if (rg > 0.15 || refBrk) { f.status = "info"; f.msg = "お手本もここは区切っているので、判定していません"; return; }
+  if (m.type !== "reduce" || g > rg + 0.12) { f.metric = g; f.target = +(rg + 0.07).toFixed(2); }
+  if (g > rg + 0.12 || (brk && g > rg + 0.03)) { f.status = "ng"; f.msg = `語の間で途切れています（お手本${r2(rg)}秒／あなた${r2(g)}秒の間）。止めずにつなげる`; return; }
+  if (m.type === "reduce") {
+    const target = Math.max(rs * 1.25, rs + 0.06);
+    f.metric = span; f.target = +target.toFixed(2);
+    if (span > target) { f.status = span > target * 1.2 ? "ng" : "warn"; f.msg = `まだ1語ずつはっきり言っています（お手本${r2(rs)}秒／あなた${r2(span)}秒）。まとめて短く`; }
+    else { f.status = "ok"; f.msg = `お手本どおりまとまっています（お手本${r2(rs)}秒／あなた${r2(span)}秒）`; }
+    return;
+  }
+  if (g > rg + 0.07) { f.status = "warn"; f.msg = `少し間があります（お手本${r2(rg)}秒／あなた${r2(g)}秒）。もう一歩つなげる`; return; }
+  const hasWeak = R.weak.has(m.i) || R.weak.has(m.j);              // a long weak word is already reported on its own
+  if (!hasWeak && span > rs * 1.4 && span > rs + 0.12) {
+    f.status = "warn"; f.metric = span; f.target = +Math.max(rs * 1.4, rs + 0.12).toFixed(2);
+    f.msg = `間はありませんが、2語がのびています（お手本${r2(rs)}秒／あなた${r2(span)}秒）。1語のつもりで一息に`; return;
+  }
+  f.status = "ok"; f.msg = "お手本と同じくらい自然につながっています";
+}
+/* "r sounded like l": only when the learner's best match differs and the model's does not do the same */
+function heardAs(q, model) {
+  const top = q && q.nb && q.nb[0]; if (!top || !top.p) return null;
+  const own = q.nb.find(x => x.p === q.p), a = phTip(q.p), b = phTip(top.p);
+  if (top.p === q.p || a.name === b.name || (model && model.top === top.p)) return null;
+  return top.s - (own ? own.s : 0) >= 15 ? b.name : null;
+}
+
 /* ---------- judging each sentence ---------- */
-function judgeSentence(sentence, az, rate) {
+/* ref (optional): the model voice measured the same way. With it, timing and loudness are judged against
+   the model after matching the overall speed; without it, fixed limits are used. */
+function judgeSentence(sentence, az, rate, ref) {
   const toks = tokenize(sentence);
   const marks = annotate(toks);
   const {map, insertions} = align(toks, az.words);
+  const R = prepareRef(toks, marks, map, ref);
   const slow = 1 / Math.max(0.6, rate || 1);
   const gap = (i, j) => (map[i] && map[j]) ? map[j].off - (map[i].off + map[i].dur) : 0;
   const findings = [];
@@ -190,7 +294,9 @@ function judgeSentence(sentence, az, rate) {
     const wa = map[m.i], wb = map[m.j];
     const f = {type: m.type, label: m.label, reading: m.reading, tip: m.tip, i: m.i, j: m.j};
     for (let k = m.i; k <= m.j; k++) covered.add(k);
-    if (m.type === "weak") {
+    const refOk = R && said(R.map[m.i]) && said(R.map[m.j]);
+    if (m.type === "weak" && refOk && said(wa)) judgeWeak(f, wa, R.map[m.i], R);
+    else if (m.type === "weak") {
       f.metric = wa && wa.err !== "Omission" ? wa.dur : null; f.target = +(0.30 * slow).toFixed(2); f.unit = "秒"; f.better = "lower";
       if (!wa || wa.err === "Omission") { f.status = "warn"; f.msg = "聞き取れませんでした。弱くしすぎて消えたか、言えていません"; }
       else if (wa.dur > 0.30 * slow) { f.status = "ng"; f.msg = `強く・長く言いすぎ（${wa.dur.toFixed(2)}秒）。もっと短く、軽く`; }
@@ -199,6 +305,8 @@ function judgeSentence(sentence, az, rate) {
       f.status = "info"; f.msg = "ここは音を消してOKなところ";
     } else if (!wa || !wb || wa.err === "Omission" || wb.err === "Omission") {
       f.status = "warn"; f.msg = "どちらかの語が聞き取れず、判定できませんでした";
+    } else if (refOk) {
+      judgeJoin(f, m, map, R);
     } else {
       const g = gap(m.i, m.j), brk = wb.breakErr.includes("UnexpectedBreak");
       const span = wb.off + wb.dur - wa.off, words = m.j - m.i + 1;
@@ -219,10 +327,16 @@ function judgeSentence(sentence, az, rate) {
       return;
     }
     if (w.err === "Mispronunciation" || w.acc < 70) {
+      const rw = R && R.map[i];
+      if (rw && typeof rw.acc === "number" && rw.acc < 80 && w.acc >= rw.acc - 10) {      // the scorer is harsh on this word even for the model
+        findings.push({type:"pron", i, j:i, label: t.n, status:"info", msg:`お手本の声でも${Math.round(rw.acc)}点の語なので、判定していません`, tip:""});
+        return;
+      }
       const worst = (w.phon || []).filter(p => typeof p.acc === "number").sort((a, b) => a.acc - b.acc)[0];
       const tip = worst ? phTip(worst.p) : null;
+      const like = worst ? heardAs(worst, rw && rw.phon.length === w.phon.length ? rw.phon[w.phon.indexOf(worst)] : null) : null;
       findings.push({type:"pron", i, j:i, label: t.n, status: w.acc < 50 ? "ng" : "warn", metric: w.acc, target: 70, unit: "点", better: "higher",
-        msg: `発音 ${Math.round(w.acc)}点` + (tip ? `：特に「${tip.name}」の音（${Math.round(worst.acc)}点）` : ""),
+        msg: `発音 ${Math.round(w.acc)}点` + (tip ? `：特に「${tip.name}」の音（${Math.round(worst.acc)}点${like ? `・「${like}」に近く聞こえます` : ""}）` : ""),
         tip: tip ? tip.tip : "お手本をよく聞いてまねしましょう"});
     }
   });
@@ -232,9 +346,9 @@ function judgeSentence(sentence, az, rate) {
 
   const order = {ng:0, warn:1, ok:2, info:3};
   findings.sort((a, b) => order[a.status] - order[b.status] || a.i - b.i);
-  return {toks, marks, map, findings, scores: az.scores};
+  return {toks, marks, map, findings, scores: az.scores, byModel: !!R, tempo: R ? +R.tempo.toFixed(2) : null};
 }
 
-const api = {norm, tokenize, annotate, parseAzure, align, judgeSentence, phTip, WEAK};
+const api = {norm, tokenize, annotate, parseAzure, align, judgeSentence, phTip, WEAK, addLevels, compactRef};
 if (typeof module !== "undefined" && module.exports) module.exports = api; else root.Coach = api;
 })(typeof window !== "undefined" ? window : globalThis);
