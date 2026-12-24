@@ -1,6 +1,53 @@
 {
  "entries": [
   {
+   "date": "2026-12-25",
+   "title": "A Quiet Christmas Dinner",
+   "focus": "pull ... out of / quota / I'm cooking dinner / ran a bit short of / say out loud / the people I care about",
+   "sentences": [
+    {
+     "en": "It's Christmas Day, and I just got home from work.",
+     "ja": "今日はクリスマス。さっき仕事から帰ってきた。"
+    },
+    {
+     "en": "It's the last Friday of the year, so the office was busy.",
+     "ja": "今年最後の金曜日なので、オフィスはバタバタしていた。"
+    },
+    {
+     "en": "One client asked us to pull an engineer out of their project next month.",
+     "ja": "あるお客さんから、来月エンジニアをプロジェクトから引き上げてほしいと言われた。"
+    },
+    {
+     "en": "It wasn't great news, but our team is still close to our quota.",
+     "ja": "いい知らせではなかったけど、チームはまだノルマに近いところにいる。"
+    },
+    {
+     "en": "On the way home, I picked up a small cake and some chicken.",
+     "ja": "帰り道に、小さなケーキとチキンを買った。"
+    },
+    {
+     "en": "Now I'm cooking dinner and listening to Christmas songs.",
+     "ja": "今は夕飯を作りながら、クリスマスソングを聴いている。"
+    },
+    {
+     "en": "I ran a bit short of cheese for the pasta, but it's fine.",
+     "ja": "パスタ用のチーズが少し足りなかったけど、まあ大丈夫。"
+    },
+    {
+     "en": "Before eating, I said out loud, \"Thanks for a good year.\"",
+     "ja": "食べる前に「いい一年をありがとう」と声に出して言った。"
+    },
+    {
+     "en": "Then I sent a quick message to the people I care about.",
+     "ja": "それから、大切な人たちに短いメッセージを送った。"
+    },
+    {
+     "en": "Next week, I want to hit our quota and finish the year strong.",
+     "ja": "来週はノルマを達成して、いい形で一年を締めくくりたい。"
+    }
+   ]
+  },
+  {
    "date": "2026-12-24",
    "title": "Christmas Eve at Work",
    "focus": "quota / say out loud / pull ... out of / ran a bit short of / catch up with / do the same for",
@@ -1328,53 +1375,6 @@
     {
      "en": "I have two more calls this afternoon, so I'd better finish this sandwich.",
      "ja": "午後はあと2件電話があるから、このサンドイッチを早く食べ終えないと。"
-    }
-   ]
-  },
-  {
-   "date": "2026-11-24",
-   "title": "A New Client on Tuesday",
-   "focus": "capital of over 50 million yen / say out loud / ran a bit short of / pull ... out of / work backwards from my goal / quota",
-   "sentences": [
-    {
-     "en": "It's Tuesday evening, and I'm walking home from the station.",
-     "ja": "火曜日の夜、駅から歩いて帰っているところだ。"
-    },
-    {
-     "en": "Today I visited a new company with capital of over 50 million yen.",
-     "ja": "今日は資本金5,000万円以上の新しい会社を訪問した。"
-    },
-    {
-     "en": "On the way there, I said my pitch out loud a few times.",
-     "ja": "向かう途中で、提案内容を何度か声に出して言ってみた。"
-    },
-    {
-     "en": "I ran a bit short of time, so I couldn't show every slide.",
-     "ja": "時間が少し足りなくて、全部のスライドは見せられなかった。"
-    },
-    {
-     "en": "Still, they said they might need two engineers next month.",
-     "ja": "それでも、来月エンジニアが2人必要になるかもしれないと言ってくれた。"
-    },
-    {
-     "en": "Another client is pulling one of our engineers out of a project.",
-     "ja": "別のお客さんは、うちのエンジニアを一人、案件から引き上げようとしている。"
-    },
-    {
-     "en": "So this new client could make a big difference for me.",
-     "ja": "だから、この新しいお客さんは自分にとって大きな違いになりそうだ。"
-    },
-    {
-     "en": "I worked backwards from my goal and set up a follow-up call for Friday.",
-     "ja": "目標から逆算して、金曜日にフォローの電話を入れた。"
-    },
-    {
-     "en": "Our quota this month is still tight, but I feel more hopeful tonight.",
-     "ja": "今月のノルマはまだ厳しいけど、今夜は少し前向きな気持ちだ。"
-    },
-    {
-     "en": "Now I just want a hot bath and an early night.",
-     "ja": "今はとにかく熱いお風呂に入って、早く寝たい。"
     }
    ]
   }
