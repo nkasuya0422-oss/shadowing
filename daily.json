@@ -1,6 +1,53 @@
 {
  "entries": [
   {
+   "date": "2026-12-26",
+   "title": "A Slow Saturday After Christmas",
+   "focus": "ran a bit short of / quota / pull ... out of / say out loud / hear how they're doing these days / It had been a while since",
+   "sentences": [
+    {
+     "en": "I slept in this morning, and it felt like a real luxury.",
+     "ja": "今朝は寝坊したけど、本当にぜいたくな気分だった。"
+    },
+    {
+     "en": "I ran a bit short of coffee beans, so I walked to the store.",
+     "ja": "コーヒー豆が少し足りなかったので、お店まで歩いて行った。"
+    },
+    {
+     "en": "On the way back, I thought about how this year went at work.",
+     "ja": "帰り道、今年の仕事がどうだったかを振り返った。"
+    },
+    {
+     "en": "I hit my quota most months, but a few months were really tough.",
+     "ja": "ほとんどの月はノルマを達成したけど、本当にきつい月もいくつかあった。"
+    },
+    {
+     "en": "The hardest moment was when we had to pull our staff out of a store.",
+     "ja": "いちばんつらかったのは、店舗からスタッフを引き上げなければならなかった時だ。"
+    },
+    {
+     "en": "Still, I learned a lot from it, and I think I grew as a salesperson.",
+     "ja": "それでも、そこから多くを学んで、営業として成長できたと思う。"
+    },
+    {
+     "en": "In the afternoon, I called an old friend to hear how he's doing these days.",
+     "ja": "午後は昔の友達に電話して、最近どうしているか聞いた。"
+    },
+    {
+     "en": "It had been a while since we'd talked, so we chatted for an hour.",
+     "ja": "話すのは久しぶりだったので、1時間もおしゃべりした。"
+    },
+    {
+     "en": "Before bed, I said out loud what I want to achieve next year.",
+     "ja": "寝る前に、来年達成したいことを声に出して言った。"
+    },
+    {
+     "en": "Words have power, so I hope saying them helps me get there.",
+     "ja": "言葉には力があるから、口に出すことで実現に近づけたらいいな。"
+    }
+   ]
+  },
+  {
    "date": "2026-12-25",
    "title": "A Quiet Christmas Dinner",
    "focus": "pull ... out of / quota / I'm cooking dinner / ran a bit short of / say out loud / the people I care about",
@@ -1328,53 +1375,6 @@
     {
      "en": "Tomorrow is Friday, so let's finish the week strong.",
      "ja": "明日は金曜日。いい形で今週を締めくくろう。"
-    }
-   ]
-  },
-  {
-   "date": "2026-11-25",
-   "title": "Wednesday Lunch at My Desk",
-   "focus": "quota / ran a bit short of / say out loud / pull ... out of / last term's figures / existing clients",
-   "sentences": [
-    {
-     "en": "It's Wednesday, and I'm eating a quick lunch at my desk.",
-     "ja": "今日は水曜日。デスクで手早くお昼を食べている。"
-    },
-    {
-     "en": "This morning, I called a few existing clients to check in.",
-     "ja": "今朝は既存のお客さん何社かに連絡して、様子を聞いた。"
-    },
-    {
-     "en": "I updated them on our engineers' availability for next month.",
-     "ja": "来月のエンジニアの空き状況を伝えた。"
-    },
-    {
-     "en": "One client said they're pulling two engineers out of a big project.",
-     "ja": "あるお客さんは、大きなプロジェクトからエンジニアを2人引き上げると言っていた。"
-    },
-    {
-     "en": "That hurts, because our quota this month is still a long way off.",
-     "ja": "今月のノルマはまだ遠いので、これは痛い。"
-    },
-    {
-     "en": "I ran a bit short of ideas, so I asked my manager for advice.",
-     "ja": "アイデアが少し足りなくなったので、上司に相談した。"
-    },
-    {
-     "en": "My manager told me to compare this month with last term's figures.",
-     "ja": "上司には、今月の数字を前期の数字と比べてみるように言われた。"
-    },
-    {
-     "en": "Last term, strong relationships with existing clients really helped us.",
-     "ja": "前期は、既存のお客さんとの強い関係が本当に支えになった。"
-    },
-    {
-     "en": "So I said out loud, \"Let's build them up again,\" and picked up the phone.",
-     "ja": "だから「もう一度関係を強くしよう」と声に出して言って、電話を手に取った。"
-    },
-    {
-     "en": "I have two more calls this afternoon, so I'd better finish this sandwich.",
-     "ja": "午後はあと2件電話があるから、このサンドイッチを早く食べ終えないと。"
     }
    ]
   }
