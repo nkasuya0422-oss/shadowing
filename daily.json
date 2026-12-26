@@ -1,6 +1,49 @@
 {
  "entries": [
   {
+   "date": "2026-12-27",
+   "title": "Year-End Cleaning on Sunday",
+   "focus": "ran a bit short of / pull ... out of / quota / work backwards from / catch up / say out loud",
+   "sentences": [
+    {
+     "en": "I spent most of Sunday cleaning my apartment before the new year.",
+     "ja": "日曜日はほとんど、年末に向けて部屋の掃除をして過ごした。"
+    },
+    {
+     "en": "Halfway through, I ran a bit short of trash bags and had to buy more.",
+     "ja": "途中でゴミ袋が少し足りなくなって、買い足しに行かなきゃいけなかった。"
+    },
+    {
+     "en": "I pulled an old notebook out of a drawer and started reading it.",
+     "ja": "引き出しから古いノートを引っ張り出して、読み始めた。"
+    },
+    {
+     "en": "It was full of notes about my sales quota from earlier this year.",
+     "ja": "今年の前半の営業ノルマについてのメモでいっぱいだった。"
+    },
+    {
+     "en": "Looking back, I learned to work backwards from my goal every month.",
+     "ja": "振り返ると、毎月ゴールから逆算して動けるようになった。"
+    },
+    {
+     "en": "In the afternoon, my mom called, and we caught up for an hour.",
+     "ja": "午後に母から電話があって、1時間ほど近況を話した。"
+    },
+    {
+     "en": "It was nice to hear how everyone back home is doing these days.",
+     "ja": "実家のみんなが最近どうしているか聞けて嬉しかった。"
+    },
+    {
+     "en": "Before bed, I said my goals for next year out loud.",
+     "ja": "寝る前に、来年の目標を声に出して言った。"
+    },
+    {
+     "en": "Maybe saying them out loud will help me stick to them.",
+     "ja": "声に出せば、続けられるかもしれない。"
+    }
+   ]
+  },
+  {
    "date": "2026-12-26",
    "title": "A Movie on Saturday",
    "focus": "It had been a while since / ran a bit short of / quota / pull ... out of / say out loud / heartwarming",
@@ -1328,53 +1371,6 @@
     {
      "en": "But this weekend, I'm going to sleep in and recharge.",
      "ja": "でもこの週末は、ゆっくり寝て充電するつもりだ。"
-    }
-   ]
-  },
-  {
-   "date": "2026-11-26",
-   "title": "Thursday Night Check-In",
-   "focus": "quota / I'm halfway there / pull ... out of / ran a bit short of / work backwards from my goal / say out loud",
-   "sentences": [
-    {
-     "en": "It's Thursday night, and I'm sitting at the kitchen table with some tea.",
-     "ja": "木曜の夜、キッチンのテーブルでお茶を飲みながら座っている。"
-    },
-    {
-     "en": "The end of the month is coming, so I checked my quota again today.",
-     "ja": "月末が近いので、今日あらためてノルマを確認した。"
-    },
-    {
-     "en": "I'm halfway there, but I still need two more placements.",
-     "ja": "半分は達成したけど、あと2件の稼働決定が必要だ。"
-    },
-    {
-     "en": "This afternoon, a client said they're pulling an engineer out of a project.",
-     "ja": "今日の午後、あるお客さんがエンジニアを案件から引き上げると言ってきた。"
-    },
-    {
-     "en": "I ran a bit short of patience, but I stayed polite on the phone.",
-     "ja": "少し我慢の限界だったけど、電話では丁寧に対応した。"
-    },
-    {
-     "en": "After the call, I worked backwards from my goal and made a new list.",
-     "ja": "電話のあと、目標から逆算して新しいリストを作った。"
-    },
-    {
-     "en": "I'll need about ten meetings next week to make up for it.",
-     "ja": "その分を取り戻すには、来週10件くらい面談が必要だ。"
-    },
-    {
-     "en": "Before bed, I said my plan out loud to myself.",
-     "ja": "寝る前に、自分の計画を声に出して言ってみた。"
-    },
-    {
-     "en": "Words have power, so I'm trying to stay positive.",
-     "ja": "言葉には力があるから、前向きでいようと思う。"
-    },
-    {
-     "en": "Tomorrow is Friday, so let's finish the week strong.",
-     "ja": "明日は金曜日。いい形で今週を締めくくろう。"
     }
    ]
   }
