@@ -1,6 +1,49 @@
 {
  "entries": [
   {
+   "date": "2026-12-28",
+   "title": "Looking Ahead to March",
+   "focus": "quota / say out loud / ran a bit short of / I didn't expect much / I have over two months before I start / in that sense",
+   "sentences": [
+    {
+     "en": "Today was one of my last few working days of the year.",
+     "ja": "今日は今年最後の数日の出勤日のひとつだった。"
+    },
+    {
+     "en": "I didn't expect much, but we actually hit our quota for December.",
+     "ja": "あまり期待していなかったけど、実は12月のノルマを達成できた。"
+    },
+    {
+     "en": "We said out loud that we'd hit it, and somehow we did.",
+     "ja": "達成するって声に出して言っていたら、なんとか本当にできた。"
+    },
+    {
+     "en": "After work, I went on a little date with my girlfriend.",
+     "ja": "仕事のあと、彼女とちょっとしたデートをした。"
+    },
+    {
+     "en": "We ran a bit short of time, so we just had a quick coffee.",
+     "ja": "少し時間が足りなかったので、さっとコーヒーを飲んだだけだった。"
+    },
+    {
+     "en": "I told her again that I'll start my new job in March.",
+     "ja": "3月から新しい仕事が始まることを、彼女にもう一度話した。"
+    },
+    {
+     "en": "I have over two months before I start, so I want to prepare well.",
+     "ja": "始まるまで2か月以上あるから、しっかり準備したい。"
+    },
+    {
+     "en": "The new job involves a lot of phone calls, and in that sense, I'm nervous.",
+     "ja": "新しい仕事は電話が多いので、その意味では緊張している。"
+    },
+    {
+     "en": "So I'm going to practice speaking English out loud every morning.",
+     "ja": "だから毎朝、声に出して英語を練習するつもりだ。"
+    }
+   ]
+  },
+  {
    "date": "2026-12-27",
    "title": "Year-End Cleaning on Sunday",
    "focus": "ran a bit short of / pull ... out of / quota / work backwards from / catch up / say out loud",
@@ -1324,53 +1367,6 @@
     {
      "en": "I'm keeping my fingers crossed for tomorrow's call.",
      "ja": "明日の電話がうまくいくように祈っている。"
-    }
-   ]
-  },
-  {
-   "date": "2026-11-27",
-   "title": "Last Train on Friday",
-   "focus": "say out loud / pull ... out of / last term's figures / quota / ran a bit short of / work backwards from my goal",
-   "sentences": [
-    {
-     "en": "It's Friday night, and I'm on the last train home after a team dinner.",
-     "ja": "金曜の夜、チームの飲み会のあと終電で帰っているところだ。"
-    },
-    {
-     "en": "This morning, I had the follow-up call with the new client.",
-     "ja": "今朝、新しいお客さんとのフォローアップの電話があった。"
-    },
-    {
-     "en": "I said my key points out loud before I dialed their number.",
-     "ja": "電話をかける前に、要点を声に出して言っておいた。"
-    },
-    {
-     "en": "They agreed to meet two of our engineers next week.",
-     "ja": "来週、うちのエンジニア2人と会ってくれることになった。"
-    },
-    {
-     "en": "That helps a lot, because another client pulled one engineer out of a project.",
-     "ja": "別のお客さんがエンジニアを1人案件から引き上げたので、これはすごく助かる。"
-    },
-    {
-     "en": "At dinner, my manager compared our team's numbers with last term's figures.",
-     "ja": "飲み会で、マネージャーがチームの数字を前期の実績と比べていた。"
-    },
-    {
-     "en": "We're a little behind, but our quota this month is still within reach.",
-     "ja": "少し遅れているけど、今月のノルマはまだ届く範囲だ。"
-    },
-    {
-     "en": "I ran a bit short of cash, so a coworker covered me for the second round.",
-     "ja": "手持ちの現金が少し足りなくて、二次会は同僚が立て替えてくれた。"
-    },
-    {
-     "en": "Next week, I'll work backwards from my goal and plan each day.",
-     "ja": "来週は目標から逆算して、毎日の予定を立てよう。"
-    },
-    {
-     "en": "But this weekend, I'm going to sleep in and recharge.",
-     "ja": "でもこの週末は、ゆっくり寝て充電するつもりだ。"
     }
    ]
   }
