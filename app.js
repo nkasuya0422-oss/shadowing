@@ -58,6 +58,7 @@ function showTab(p){
   document.querySelectorAll(".tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.p === p)));
   ["src","practice","report","versant","settings"].forEach(k => $("p-"+k).hidden = k !== p);
   document.querySelector(".dock").hidden = p === "versant";
+  if (p !== "practice") stopOne();
   if (window.Versant){ if (p === "versant") window.Versant.show(); else if (showTab.last === "versant") window.Versant.cancel(); }
   showTab.last = p;
   window.scrollTo(0, 0);
@@ -112,6 +113,7 @@ function sentenceEl(text, judge){
 /* ---------- script ---------- */
 function setScript(s){
   if (session) return;
+  stopOne();
   if (repeating) stopRepeat();
   repIdx = 0;
   current = s; store.set("script", s);
@@ -129,8 +131,14 @@ function render(){
     if (i === repIdx) d.classList.add("sel");
     d.addEventListener("click", () => onSentenceTap(i));
     if (s.ja){ const j = document.createElement("div"); j.className = "ja"; j.textContent = s.ja; d.children[1].appendChild(j); }
+    const c = document.createElement("div"); c.className = "sctl";
+    c.innerHTML = '<button type="button" class="s-play"></button><button type="button" class="s-loop"></button>';
+    c.children[0].addEventListener("click", e => { e.stopPropagation(); playOne(i); });
+    c.children[1].addEventListener("click", e => { e.stopPropagation(); loopOne(i); });
+    d.children[1].appendChild(c);
     box.appendChild(d);
   });
+  syncSentBtns();
   const ex = $("examples"); ex.innerHTML = "";
   EXAMPLES.forEach(e => {
     const b = document.createElement("button");
@@ -179,13 +187,16 @@ $("promptBtn").addEventListener("click", async () => {
 $("audioFile").addEventListener("change", e => {
   const f = e.target.files && e.target.files[0]; if (!f) return;
   if (modelUrl) URL.revokeObjectURL(modelUrl);
+  stopOne(); if (repOnly) stopRepeat();
   modelFile = f; modelUrl = URL.createObjectURL(f);
+  $("script").classList.add("file-model");
   $("audioName").textContent = "お手本: " + f.name;
   $("audioClear").hidden = false; $("voiceField").hidden = true;
 });
 $("audioClear").addEventListener("click", () => {
   if (modelUrl) URL.revokeObjectURL(modelUrl);
   modelFile = null; modelUrl = null; $("audioFile").value = "";
+  $("script").classList.remove("file-model");
   $("audioName").textContent = "未選択（合成音声を使用）";
   $("audioClear").hidden = true; $("voiceField").hidden = false;
 });
@@ -238,11 +249,11 @@ async function azClip(text, voice, rate){
   return url;
 }
 const usingAzureVoice = () => !modelUrl && $("voice").value.startsWith("az:");
-async function prepareModel(){
+async function prepareModel(list = current.sentences){
   if (!usingAzureVoice()) return;
   const v = $("voice").value.slice(3), r = Number($("rate").value);
   let done = 0;
-  await Promise.all(current.sentences.map(async s => { await azClip(s.en, v, r); $("status").textContent = `準備 ${++done}/${current.sentences.length}`; }));
+  await Promise.all(list.map(async s => { await azClip(s.en, v, r); $("status").textContent = `準備 ${++done}/${list.length}`; }));
 }
 
 function speakDevice(text, onStart){
@@ -279,11 +290,12 @@ async function getBuf(url){
   bufCache.set(url, buf);
   return buf;
 }
-async function playUrl(url, rate, onStart){
+async function playUrl(url, rate, onStart, alive){
   if (!actx) unlockAudio();
   if (actx.state !== "running"){ try { await actx.resume(); } catch(e){} }
   if (actx.state !== "running") throw new Error("play");
   const buf = await getBuf(url);
+  if (alive && !alive()) return;
   return new Promise(res => {
     const src = actx.createBufferSource();
     src.buffer = buf; src.playbackRate.value = rate || 1;
@@ -304,7 +316,7 @@ async function playModel(onSentence, from = 0, only = false){
   for (let i = from; i <= last; i++){
     if (token !== playToken) return;
     const text = current.sentences[i].en, start = () => onSentence && onSentence(i);
-    if (v.startsWith("az:")) await playUrl(await azClip(text, v.slice(3), r), 0, start);
+    if (v.startsWith("az:")) await playUrl(await azClip(text, v.slice(3), r), 0, start, () => token === playToken);
     else if (synth) await speakDevice(text, start);
     else throw new Error("tts");
     if (token !== playToken) return;
@@ -412,14 +424,18 @@ function setRecUI(on){
   $("recLabel").textContent = on ? "停止" : "シャドーイング開始";
   if (!on) $("status").textContent = "待機中";
   ["previewBtn","ownBtn"].forEach(id => $(id).disabled = on);
+  $("script").classList.toggle("busy", on);
 }
 $("recBtn").addEventListener("click", () => {
+  stopOne();
   if (mode === "repeat"){ if (repeating) stopRepeat(); else { unlockRepeatAudio(); unlockAudio(); startRepeat(); } return; }
   if (session) finishSession(); else { setAudioSession("play-and-record"); unlockAudio(); startSession(); }
 });
 
 /* ---------- 練習（リピート）mode: loops the model until stopped, no microphone ---------- */
 let mode = store.get("mode", "repeat"), repeating = false, repIdx = 0, repLoops = 0;
+let repOnly = false;                                   // started from a sentence's own リピート button
+const oneScope = () => repOnly || $("repScope").value === "one";
 function setMode(m){
   if (session || repeating) return;
   mode = m; store.set("mode", m);
@@ -428,7 +444,7 @@ function setMode(m){
   $("recOpts").hidden = m === "repeat";
   $("script").classList.toggle("repeat-mode", m === "repeat");
   $("modeNote").textContent = m === "repeat"
-    ? "止めるまでお手本をくり返します。録音はしません。文をタップすると、その文から（または、その文だけ）くり返します。"
+    ? "止めるまでお手本をくり返します。録音はしません。文の下のボタンで、その文だけを1回再生・リピートできます。"
     : "イヤホンをつけて赤いボタンを押すと、お手本に合わせて録音します。良い録音は「提出して添削」へ。";
   $("takesCard").hidden = m !== "record" || !takes.length;
   $("recBtn").classList.toggle("play", m === "repeat");
@@ -437,18 +453,62 @@ function setMode(m){
 document.querySelectorAll("#modeSeg button").forEach(b => b.addEventListener("click", () => setMode(b.dataset.m)));
 $("repScope").value = store.get("repScope", "all");
 $("repGap").value = String(store.get("repGap", 1500));
-$("repScope").addEventListener("change", e => { store.set("repScope", e.target.value); if (repeating) restartRepeat(); });
+$("repScope").addEventListener("change", e => { store.set("repScope", e.target.value); repOnly = false; if (repeating) restartRepeat(); });
 $("repGap").addEventListener("change", e => { store.set("repGap", Number(e.target.value)); if (repeating) restartRepeat(); });
 let rateTimer = null;
 $("rate").addEventListener("change", () => { if (repeating){ clearTimeout(rateTimer); rateTimer = setTimeout(restartRepeat, 300); } });
 $("voice").addEventListener("change", () => { if (repeating) restartRepeat(); });
 
-function onSentenceTap(i){
-  if (mode !== "repeat") return;
+function selectSent(i){
   repIdx = i;
   document.querySelectorAll(".sent").forEach((el, k) => el.classList.toggle("sel", k === i));
+}
+/* 1文ごとのボタン: 再生 = once, リピート = loop only this sentence. Tapping the lit button stops it. */
+let oneIdx = -1, oneRun = 0;
+function syncSentBtns(){
+  document.querySelectorAll("#script .sent").forEach((el, k) => {
+    const set = (sel, on, off, label) => {
+      const b = el.querySelector(sel);
+      b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on));
+      b.textContent = on ? "■ 止める" : off; b.setAttribute("aria-label", `${k + 1}文目を${on ? "止める" : label}`);
+    };
+    set(".s-play", oneIdx === k, "▶\uFE0E 再生", "1回再生");
+    set(".s-loop", repeating && repOnly && repIdx === k, "↻ リピート", "リピート再生");
+  });
+}
+function stopOne(){
+  if (oneIdx < 0) return;
+  oneRun++; oneIdx = -1; stopModel(); mark(-1); setAudioSession("auto");
+  $("status").textContent = "待機中"; syncSentBtns();
+}
+async function playOne(i){
+  if (session || $("recBtn").disabled) return;
+  const same = oneIdx === i;
+  stopOne(); if (same) return;
+  if (repeating) stopRepeat(); else stopModel();
+  setAudioSession("playback"); unlockAudio();
+  const run = ++oneRun; oneIdx = i;
+  if (mode === "repeat") selectSent(i);
+  $("status").textContent = "準備中"; syncSentBtns();
+  try { await playModel(k => { if (run === oneRun){ mark(k); $("status").textContent = "再生中"; } }, i, true); }
+  catch(e){
+    if (run !== oneRun) return;
+    stopOne(); alertInline("お手本を再生できませんでした。音量を確認して、もう一度押してください。"); azError(e); return;
+  }
+  if (run === oneRun) stopOne();
+}
+function loopOne(i){
+  if (session || mode !== "repeat") return;
+  stopOne();
+  if (repeating && repOnly && repIdx === i){ stopRepeat(); return; }
+  selectSent(i); repOnly = true;
+  if (repeating) restartRepeat(); else { unlockRepeatAudio(); unlockAudio(); startRepeat(); }
+}
+function onSentenceTap(i){
+  if (mode !== "repeat") return;
+  selectSent(i);
   if (!repeating) return;
-  if (repOffsets && repAudio.src && !repAudio.paused && $("repScope").value === "all"){
+  if (repOffsets && repAudio.src && !repAudio.paused && !oneScope()){
     const o = repOffsets.find(x => x.i === i); if (o){ repAudio.currentTime = o.t; return; }
   }
   restartRepeat();
@@ -475,7 +535,7 @@ async function buildLoop(){
   const gap = (Number($("repGap").value) || 1500) / 1000;
   if (modelUrl) return {url: modelUrl, offsets: null, rate: Number($("rate").value), own: false};
   const v = $("voice").value.slice(3), r = Number($("rate").value);
-  const one = $("repScope").value === "one";
+  const one = oneScope();
   const idx = one ? [repIdx] : current.sentences.map((_, i) => i);
   const bufs = [];
   for (const i of idx) bufs.push(await getBuf(await azClip(current.sentences[i].en, v, r)));
@@ -520,8 +580,8 @@ async function startRepeat(){
   const run = ++repRun;
   repeating = true; repLoops = 0; repLastT = 0;
   $("recBtn").classList.add("on"); $("recLabel").textContent = "停止";
-  $("ownBtn").disabled = true;
-  try { $("status").textContent = "準備中"; await prepareModel(); }
+  $("ownBtn").disabled = true; syncSentBtns();
+  try { $("status").textContent = "準備中"; await prepareModel(oneScope() ? [current.sentences[repIdx]] : undefined); }
   catch(e){ if (run === repRun) stopRepeat(); azError(e); return; }
 
   if (usingAzureVoice() || modelUrl){
@@ -531,7 +591,7 @@ async function startRepeat(){
       if (repUrl && repUrl !== modelUrl) URL.revokeObjectURL(repUrl);
       repUrl = L.own ? L.url : null; repOffsets = L.offsets;
       repAudio.src = L.url; repAudio.loop = true; repAudio.playbackRate = L.rate; repAudio.preservesPitch = true;
-      if (repOffsets && $("repScope").value === "all" && repIdx > 0){
+      if (repOffsets && !oneScope() && repIdx > 0){
         const o = repOffsets.find(x => x.i === repIdx); if (o) repAudio.currentTime = o.t;
       }
       await repAudio.play();
@@ -550,7 +610,7 @@ async function startRepeat(){
 
   let from = repIdx;
   while (repeating && run === repRun){
-    const one = $("repScope").value === "one" && !modelUrl;
+    const one = oneScope() && !modelUrl;
     $("status").textContent = `${repLoops + 1}回目`;
     try { await playModel(mark, one ? repIdx : from, one); }
     catch(e){ if (run === repRun){ stopRepeat(); alertInline("お手本を再生できませんでした。音量を確認して、もう一度押してください。"); } return; }
@@ -562,7 +622,7 @@ async function startRepeat(){
 }
 function restartRepeat(){ stopModel(); try { repAudio.pause(); } catch(e){} startRepeat(); }
 function stopRepeat(){
-  repRun++; repeating = false; stopModel(); mark(-1);
+  repRun++; repeating = false; repOnly = false; stopModel(); mark(-1); syncSentBtns();
   setAudioSession("auto");
   try { repAudio.pause(); } catch(e){}
   if ("mediaSession" in navigator) try { navigator.mediaSession.playbackState = "none"; } catch(e){}
@@ -597,7 +657,7 @@ function renderTakes(){
     d.querySelector('[data-a="submit"]').addEventListener("click", () => submit(t));
     d.querySelector('[data-a="overlay"]').addEventListener("click", async () => {
       if (session) return;
-      const a = d.querySelector("audio"); stopModel(); unlockAudio();
+      const a = d.querySelector("audio"); stopOne(); stopModel(); unlockAudio();
       a.currentTime = 0; a.play().catch(() => {});          // own voice starts now (the take began 0.6 s before the model)
       await wait(600); await playModel(mark).catch(() => {}); mark(-1);
     });

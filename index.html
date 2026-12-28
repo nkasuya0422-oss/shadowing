@@ -70,6 +70,11 @@ input[type=file]{font-size:.85rem;color:var(--muted)}
 .sent.now{border-color:var(--accent);background:var(--accent-soft)}
 .sent.sel{box-shadow:inset 3px 0 0 var(--accent)}
 .repeat-mode .sent{cursor:pointer}
+.sctl{display:flex;gap:8px;margin-top:8px}
+.sctl button{font:inherit;font-size:.85rem;font-weight:700;min-height:40px;padding:6px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--accent)}
+.sctl button.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.script:not(.repeat-mode) .s-loop,.script.file-model .sctl{display:none}
+.script.busy .sctl{opacity:.4;pointer-events:none}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--bg);border-radius:12px;padding:4px}
 .seg button{border:0;background:transparent;color:var(--muted);font:inherit;font-weight:700;padding:10px 4px;border-radius:9px}
 .seg button[aria-selected="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
