@@ -413,7 +413,8 @@ async function finishSession(){
   session = null; setRecUI(false);
   if (!s.chunks.length){ toast("録音できませんでした。マイクの許可を確認してください。"); return; }
   const blob = new Blob(s.chunks, {type: s.chunks[0].type || "audio/mp4"});
-  takes.unshift({id: Date.now(), blob, url: URL.createObjectURL(blob), starts: s.starts, end: s.end, script: s.script, rate: s.rate, file: s.file, modelUrl: s.modelUrl, voice: s.voice,
+  const url = URL.createObjectURL(await listenable(blob));
+  takes.unshift({id: Date.now(), blob, url, starts: s.starts, end: s.end, script: s.script, rate: s.rate, file: s.file, modelUrl: s.modelUrl, voice: s.voice,
     when: new Date().toLocaleTimeString("ja-JP", {hour:"2-digit", minute:"2-digit"})});
   while (takes.length > 5){ const t = takes.pop(); URL.revokeObjectURL(t.url); }
   renderTakes();
@@ -676,6 +677,20 @@ async function decode16k(blob){
   const src = off.createBufferSource(); src.buffer = buf; src.connect(off.destination); src.start();
   const out = await off.startRendering();
   return out.getChannelData(0);
+}
+/* With echo cancellation off, iOS Safari records stereo with the voice on the left only. For listening back,
+   keep the channel that has the voice, as mono, so it plays in both ears. Scoring still uses the original blob. */
+async function listenable(blob){
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    const ctx = actx || new AC();
+    const buf = await new Promise((res, rej) => { blob.arrayBuffer().then(ab => ctx.decodeAudioData(ab, res, rej)).catch(rej); });
+    if (ctx !== actx){ try { ctx.close(); } catch(e){} }
+    if (buf.numberOfChannels < 2) return blob;
+    const level = d => { let e = 0; for (let i = 0; i < d.length; i++) e += d[i] * d[i]; return e; };
+    const a = buf.getChannelData(0), b = buf.getChannelData(1);
+    return wav(level(b) > level(a) ? b : a, buf.sampleRate);
+  } catch(e){ return blob; }                                      // the recording itself matters more than how it plays
 }
 function wav(samples, sr = 16000){
   const b = new ArrayBuffer(44 + samples.length * 2), v = new DataView(b);
