@@ -298,7 +298,7 @@ function judgeJoin(f, m, map, R) {
   f.unit = "秒"; f.better = "lower";
   if (rg > 0.15 || refBrk) { f.status = "info"; f.msg = "お手本もここは区切っているので、判定していません"; return; }
   if (m.type !== "reduce" || g > rg + 0.12) { f.metric = g; f.target = +(rg + 0.07).toFixed(2); }
-  if (g > rg + 0.12 || (brk && g > rg + 0.03)) { f.status = "ng"; f.msg = `語の間で途切れています（お手本${r2(rg)}秒／あなた${r2(g)}秒の間）。止めずにつなげる`; return; }
+  if (g > rg + 0.12 || (brk && g > rg + 0.03)) { f.status = "ng"; f.stop = g >= 0.25; f.msg = `語の間で途切れています（お手本${r2(rg)}秒／あなた${r2(g)}秒の間）。止めずにつなげる`; return; }
   if (m.type === "reduce") {
     const target = Math.max(rs * 1.25, rs + 0.06);
     f.metric = span; f.target = +target.toFixed(2);
@@ -358,7 +358,7 @@ function judgeSentence(sentence, az, rate, ref) {
       if (m.type === "reduce"){ f.metric = span; f.target = +((0.28 * words + 0.05) * slow).toFixed(2); }
       else { f.metric = Math.max(g, 0); f.target = 0.12; }
       f.unit = "秒"; f.better = "lower";
-      if (brk || g > 0.12) { f.status = "ng"; f.msg = `語の間で途切れています（${Math.max(g, 0).toFixed(2)}秒の間）。止めずにつなげる`; }
+      if (brk || g > 0.12) { f.status = "ng"; f.stop = g >= 0.25 * slow; f.msg = `語の間で途切れています（${Math.max(g, 0).toFixed(2)}秒の間）。止めずにつなげる`; }
       else if (m.type === "reduce" && span > (0.28 * words + 0.05) * slow) { f.status = "ng"; f.msg = `まだ1語ずつはっきり言っています（${span.toFixed(2)}秒）。まとめて短く`; }
       else { f.status = "ok"; f.msg = "自然につながっています"; }
     }
@@ -380,11 +380,21 @@ function judgeSentence(sentence, az, rate, ref) {
       const worst = (w.phon || []).filter(p => typeof p.acc === "number").sort((a, b) => a.acc - b.acc)[0];
       const tip = worst ? phTip(worst.p) : null;
       const like = worst ? heardAs(worst, rw && rw.phon.length === w.phon.length ? rw.phon[w.phon.indexOf(worst)] : null) : null;
-      findings.push({type:"pron", i, j:i, label: t.n, status: w.acc < 50 ? "ng" : "warn", metric: w.acc, target: 70, unit: "点", better: "higher",
+      findings.push({type:"pron", i, j:i, label: t.n, status: w.acc < 50 ? "ng" : "warn", ph: tip ? tip.name : "", like: like || "", metric: w.acc, target: 70, unit: "点", better: "higher",
         msg: `発音 ${Math.round(w.acc)}点` + (tip ? `：特に「${tip.name}」の音（${Math.round(worst.acc)}点${like ? `・「${like}」に近く聞こえます` : ""}）` : ""),
         tip: tip ? tip.tip : "お手本をよく聞いてまねしましょう"});
     }
   });
+  // stopping inside a phrase, wherever it is (the marks above only look at places that should link)
+  for (let i = 0; i < toks.length - 1; i++) {
+    if (toks[i].pause || !said(map[i]) || !said(map[i+1])) continue;
+    const u = gap(i, i+1) / (R ? R.tempo : slow), ra = R && R.map[i], rb = R && R.map[i+1];
+    if (u < 0.25 || (R && !(said(ra) && said(rb)))) continue;
+    const r = R ? Math.max(0, rb.off - ra.off - ra.dur) : 0;
+    if (r > 0.15 || findings.some(f => f.i <= i && f.j > i && f.status === "ng")) continue;      // the model stops too, or already reported
+    findings.push({type:"stop", i, j:i+1, label:`${toks[i].n} / ${toks[i+1].n}`, status: u >= 0.5 ? "ng" : "warn", metric: u, target: 0.25, unit:"秒", better:"lower",
+      msg:`文の途中で${r2(u)}秒止まっています${R ? `（お手本${r2(r)}秒）` : ""}`, tip:"止まるのはカンマや文の切れ目だけ。次の語が出てこないときは、短いかたまりごとに覚えてから言う"});
+  }
   if (insertions.length) findings.push({type:"insert", i:-1, j:-1, label: insertions.join(", "), status:"warn", msg:"お手本にない語が入っています", tip:"言い直しや「ア」などの付け足しに注意"});
   const mono = az.words.filter(w => w.intoErr.includes("Monotone")).length;
   if (mono >= Math.max(2, az.words.length / 3)) findings.push({type:"tone", i:-1, j:-1, label:"抑揚", status:"warn", msg:"抑揚が平坦です", tip:"大事な語（名詞・動詞）を高く長く、それ以外を低く短く"});
@@ -394,6 +404,46 @@ function judgeSentence(sentence, az, rate, ref) {
   return {toks, marks, map, findings, scores: az.scores, byModel: !!R, tempo: R ? +R.tempo.toFixed(2) : null};
 }
 
-const api = {norm, tokenize, annotate, parseAzure, align, judgeSentence, phTip, WEAK, addLevels, compactRef};
+/* ---------- what to work on first ---------- */
+/* Weights follow research on what matters for listening and for being understood (sources in CLAUDE.md).
+   kind: what it helps. why: shown to the learner. */
+const FOCUS = {
+  sound: {w:5, kind:"通じやすさ", title:"意味が変わりやすい音（l と r、v と b など）", why:"日本人の英語が通じにくくなる原因として、研究で確かめられている音です。ほかの発音より先に直す価値があります。", how:"その単語だけをお手本のあとに3回。口の形を変えてから、文に戻す"},
+  omit:  {w:5, kind:"聞き取り", title:"抜けた語", why:"抜けるのは、聞き取れていないか、追いつけていない語です。聞き取りの弱点がそのまま出ます。", how:"その文だけを、英文を見ながら3回聞く。次に英文を隠して、抜けた語が聞こえるか確かめる"},
+  stop:  {w:4, kind:"話す流れ", title:"文の途中で止まる", why:"文の途中で止まる回数は、流ちょうに聞こえるかどうかといちばん強く関係します。", how:"止まった所の前後3〜4語を、1つのかたまりとして5回言ってから、文全体へ"},
+  pace:  {w:4, kind:"通じやすさ", title:"話す速さ", why:"話す速さは、聞き手のわかりやすさといちばん強く関係します。", how:"スピードを下げて、お手本とぴったり重なる速さから始める。重なったら0.05×ずつ上げる"},
+  link:  {w:3, kind:"聞き取り", title:"つながる音・短くなる音", why:"日本人は、知っている単語でも、つながると聞き取りにくくなります。つながった音のまま覚えるのが目的です。", how:"2語を1語のつもりで5回。そのあとお手本を聞いて、同じ音に聞こえるか確かめる"},
+  weak:  {w:3, kind:"聞き取り", title:"弱く読む語（to、of など）", why:"日本人は、弱く読まれる短い語を聞き落としやすいことがわかっています。弱い音のまま覚えるのが目的です。", how:"強い語だけを手をたたきながら言う。弱い語は、そのすき間に小さく入れる"},
+  tone:  {w:3, kind:"通じやすさ", title:"抑揚", why:"強弱と高低があると、大事な語が聞き手に伝わりやすくなります。", how:"大事な語を1文に2〜3個決めて、そこだけ高く長く言う"},
+  pron:  {w:2, kind:"通じやすさ", title:"そのほかの発音", why:"上のものより影響は小さめです。余裕が出てきたら直しましょう。", how:"単語だけをお手本のあとに3回、それから文の中で"},
+  th:    {w:1, kind:"通じやすさ", title:"th の音", why:"th は、少しずれても意味が伝わりやすい音です。後回しでかまいません。", how:"舌先を歯に軽く当てて、息や声を出す"}
+};
+function focusKey(f) {
+  if (f.type === "pron") {
+    const pair = [f.ph, f.like].sort().join("|");
+    return /^[lrv]$/.test(f.ph) || pair === "s|sh" || (f.ph === "破裂音" && f.like === "v") ? "sound" : /^th/.test(f.ph || "") ? "th" : "pron";
+  }
+  if (f.type === "omit" || f.type === "stop" || f.type === "weak" || f.type === "tone") return f.type;
+  if (f.type === "insert") return "stop";                            // restarts and fillers break the flow the same way
+  return f.stop ? "stop" : "link";
+}
+/* sentences: [{findings, tempo}]; often(k, f) says whether the learner keeps missing this one. Returns at most 3, most important first. */
+function focus(sentences, often) {
+  const by = {};
+  sentences.forEach((s, k) => s.findings.forEach(f => {
+    if (f.status !== "ng" && f.status !== "warn") return;
+    const key = focusKey(f), g = by[key] || (by[key] = {key, sum: 0, items: []}), again = !!(often && often(k, f));
+    g.sum += (f.status === "ng" ? 2 : 1) * (again ? 1.5 : 1);
+    g.items.push({k, label: f.label, again, ng: f.status === "ng"});
+  }));
+  const pace = median(sentences.map(s => s.tempo).filter(t => typeof t === "number"));
+  if (pace >= 1.25) by.pace = {key: "pace", sum: pace >= 1.5 ? 4 : 2, items: [], pace};
+  return Object.values(by).map(g => Object.assign(g, {score: FOCUS[g.key].w * Math.sqrt(g.sum)})).filter(g => g.score > 3)
+    .sort((a, b) => b.score - a.score).slice(0, 3)
+    .map(g => ({key: g.key, title: FOCUS[g.key].title, kind: FOCUS[g.key].kind, why: FOCUS[g.key].why, how: FOCUS[g.key].how, count: g.items.length, pace: g.pace,
+      items: g.items.sort((a, b) => b.again - a.again || b.ng - a.ng).slice(0, 4).map(({k, label, again}) => ({k, label, again}))}));
+}
+
+const api = {focus, norm, tokenize, annotate, parseAzure, align, judgeSentence, phTip, WEAK, addLevels, compactRef};
 if (typeof module !== "undefined" && module.exports) module.exports = api; else root.Coach = api;
 })(typeof window !== "undefined" ? window : globalThis);

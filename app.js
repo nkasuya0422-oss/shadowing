@@ -995,7 +995,7 @@ async function submit(take){
       const j = Coach.judgeSentence(g.text, res, take.rate, await modelRef(take, g.text, i));
       out.push({en: g.text, ja: g.ja, a: g.a, b: g.b, scores: res.scores, heard: res.display, byModel: j.byModel, tempo: j.tempo,
         tok: j.map.map(w => w ? {acc: w.acc, err: w.err} : {acc: null, err: "Omission"}),
-        findings: j.findings.map(f => ({type: f.type, i: f.i, j: f.j, status: f.status, label: f.label, msg: f.msg, tip: f.tip,
+        findings: j.findings.map(f => ({type: f.type, i: f.i, j: f.j, status: f.status, label: f.label, msg: f.msg, tip: f.tip, ph: f.ph, like: f.like, stop: f.stop,
           metric: typeof f.metric === "number" ? +f.metric.toFixed(2) : null, target: f.target, unit: f.unit, better: f.better}))});
     }
     prog(1, "まとめ中…");
@@ -1003,6 +1003,8 @@ async function submit(take){
       title: take.script.title, rate: take.rate, sentences: out, total: totalScores(out)};
     if (take.script.mat && !take.file) report.mat = take.script.mat;
     report.progress = trackProgress(report, take.script);
+    const often = new Set(report.progress.weak.map(w => w.id));
+    report.focus = Coach.focus(out, (k, f) => often.has(issueId(k, f)));
     takeAudio.set(report.id, take.url);
     const hist = store.get("reports", []); hist.unshift(report);
     while (hist.length && !store.set("reports", hist.slice(0, 30))) hist.pop();
@@ -1046,17 +1048,25 @@ const STEPS = {
   pron: ["単語だけをお手本のあとに3回 → 文の中で", "鏡で口の形を見ながら、単語 → 文の順で5回ずつ"],
   omit: ["英文を表示したまま（ブラインドをオフ）で、遅れないようについていく", "スピードを0.8×に下げて、まずついていくことを優先"],
   insert: ["言い直さずに最後まで止めずに言い切る", "0.8×で、間違えても止まらずに続ける練習"],
-  tone: ["大事な語（名詞・動詞）を高く長く、それ以外を低く短く", "お手本の高低を手で上下に描きながらまねする"]
+  tone: ["大事な語（名詞・動詞）を高く長く、それ以外を低く短く", "お手本の高低を手で上下に描きながらまねする"],
+  stop: ["止まった所の前後3〜4語を、1つのかたまりとして5回言ってから、文全体へ", "英文を見ないで言えるまで、その文だけをリピートしてから録音する"]
 };
+/* 苦手 = missed 3 times or more, and at least half of the last 6 tries, in the same material */
+const missesOf = is => (is.hist || Array(Math.min(is.streak || 0, 6)).fill(1));
+const isWeakSpot = is => { const h = missesOf(is), n = h.reduce((a, b) => a + b, 0); return n >= 3 && n * 2 >= h.length; };
+const addTry = (is, miss) => { is.hist = missesOf(is).concat(miss).slice(-6); };
+const triesText = is => { const h = missesOf(is); return `直近${h.length}回中${h.reduce((a, b) => a + b, 0)}回`; };
 function advice(issue){
   const steps = STEPS[LINKISH.has(issue.type) ? "link" : issue.type] || [];
-  if (issue.streak <= 1 || !steps.length) return issue.tip || "";
-  return steps[Math.min(issue.streak - 2, steps.length - 1)];
+  const n = Math.max(issue.streak, missesOf(issue).reduce((a, b) => a + b, 0));
+  if (n <= 1 || !steps.length) return issue.tip || "";
+  return steps[Math.min(n - 2, steps.length - 1)];
 }
 const fmtMetric = (v, unit) => v == null ? "–" : unit === "点" ? `${Math.round(v)}点` : `${v.toFixed(2)}秒`;
 
+const issueId = (k, f) => `${k}|${f.type}|${f.type === "insert" ? "" : f.label}`;
 /* sound-change issues saved under rules that have since been corrected no longer exist in the sentence */
-const goneIssue = (is, sents) => !/^(pron|omit|insert|tone)$/.test(is.type) &&
+const goneIssue = (is, sents) => !/^(pron|omit|insert|tone|stop)$/.test(is.type) &&
   !(sents[is.k] && Coach.annotate(Coach.tokenize(sents[is.k].en)).some(m => m.type === is.type && m.label === is.label));
 
 function trackProgress(report, script){
@@ -1064,8 +1074,9 @@ function trackProgress(report, script){
   const t = all[key] || {title: script.title, attempts: 0, issues: {}};
   t.title = script.title; t.attempts++; t.updated = report.date;
   const cur = {};
-  report.sentences.forEach((s, k) => s.findings.forEach(f => { cur[`${k}|${f.type}|${f.type === "insert" ? "" : f.label}`] = Object.assign({k}, f); }));
-  const out = {attempt: t.attempts, fixed: [], still: [], fresh: []};
+  report.sentences.forEach((s, k) => s.findings.forEach(f => { cur[issueId(k, f)] = Object.assign({k}, f); }));
+  const out = {attempt: t.attempts, fixed: [], still: [], fresh: [], weak: []};
+  const weakSpot = (id, is) => { if (isWeakSpot(is)) out.weak.push({id, label: is.label, k: is.k, tries: triesText(is), now: is.last, unit: is.unit, target: is.target, advice: advice(is)}); return isWeakSpot(is); };
   Object.entries(t.issues).forEach(([id, is]) => {
     if (is.resolved) return;
     if (goneIssue(is, report.sentences)){ is.resolved = true; return; }
@@ -1081,10 +1092,10 @@ function trackProgress(report, script){
     const prev = is.last;
     is.last = metric;
     if (st === "ng" || st === "warn"){
-      is.streak++; is.okRun = 0;
-      out.still.push({label: is.label, k: is.k, count: is.streak, prev, now: metric, unit: is.unit, target: is.target, advice: advice(is)});
+      addTry(is, 1); is.streak++; is.okRun = 0;
+      out.still.push({weak: weakSpot(id, is), label: is.label, k: is.k, count: is.streak, prev, now: metric, unit: is.unit, target: is.target, advice: advice(is)});
     } else {
-      is.okRun = (is.okRun || 0) + 1;
+      addTry(is, 0); is.streak = 0; is.okRun = (is.okRun || 0) + 1;
       if (is.okRun >= 2) is.resolved = true;
       out.fixed.push({label: is.label, k: is.k, prev, now: metric, unit: is.unit, mastered: is.resolved});
     }
@@ -1093,7 +1104,8 @@ function trackProgress(report, script){
     if (f.status !== "ng" && f.status !== "warn") return;
     const is = t.issues[id];
     if (is && !is.resolved) return;
-    t.issues[id] = {type: f.type, label: f.label, k: f.k, i: f.i, tip: f.tip, unit: f.unit, target: f.target, streak: 1, okRun: 0, last: f.metric, first: report.date, resolved: false};
+    t.issues[id] = {type: f.type, label: f.label, k: f.k, i: f.i, tip: f.tip, unit: f.unit, target: f.target, streak: 1, okRun: 0, last: f.metric, first: report.date, resolved: false, hist: (is ? missesOf(is) : []).concat(1).slice(-6)};
+    weakSpot(id, t.issues[id]);
     out.fresh.push({label: f.label, k: f.k, again: !!is});
   });
   all[key] = t;
@@ -1111,14 +1123,17 @@ function renderIssues(){
   const open = t ? Object.values(t.issues).filter(i => !i.resolved && !goneIssue(i, current.sentences)) : [];
   if (!open.length){ card.hidden = true; return; }
   card.hidden = false;
-  open.sort((a, b) => b.streak - a.streak || a.k - b.k);
-  card.innerHTML = `<h2>この英文の課題（${open.length}）</h2><div class="sub">前回までの添削で残っているものです。ここを意識して録音しましょう。</div><ul class="finds"></ul>`;
+  open.sort((a, b) => isWeakSpot(b) - isWeakSpot(a) || b.streak - a.streak || a.k - b.k);
+  const nWeak = open.filter(isWeakSpot).length;
+  card.innerHTML = `<h2>この英文の課題（${open.length}${nWeak ? `・苦手 ${nWeak}` : ""}）</h2><div class="sub">前回までの添削で残っているものです。ここを意識して録音しましょう。</div><ul class="finds"></ul>`;
   const ul = card.querySelector("ul");
   open.slice(0, 8).forEach(is => {
     const li = document.createElement("li"); li.className = is.streak >= 2 ? "ng" : "warn"; li.style.display = "grid";
     li.innerHTML = `<span class="ic">${is.streak >= 2 ? "✗" : "△"}</span><span><span class="lb"></span> <span class="ms"></span><div class="tp"></div></span>`;
+    const weak = isWeakSpot(is);
     li.querySelector(".lb").textContent = `${is.k + 1}文目 ${is.label}`;
-    li.querySelector(".ms").textContent = (is.streak >= 2 ? `${is.streak}回連続` : "前回") + (is.last != null ? `・前回 ${fmtMetric(is.last, is.unit)}` : "") + (is.target != null ? `（目標 ${fmtMetric(is.target, is.unit)}${is.unit === "点" ? "以上" : "以下"}）` : "");
+    if (weak) li.querySelector(".lb").insertAdjacentHTML("afterend", ' <span class="chip wk">苦手</span>');
+    li.querySelector(".ms").textContent = (is.okRun ? "前回はできました。あと1回で克服" : weak ? `${triesText(is)}まちがい` : is.streak >= 2 ? `${is.streak}回連続` : "前回") + (is.last != null ? `・前回 ${fmtMetric(is.last, is.unit)}` : "") + (is.target != null ? `（目標 ${fmtMetric(is.target, is.unit)}${is.unit === "点" ? "以上" : "以下"}）` : "");
     li.querySelector(".tp").textContent = advice(is);
     ul.appendChild(li);
   });
@@ -1129,13 +1144,26 @@ function progressHTML(p){
   const line = (ic, cls, label, msg, tip) => `<li class="${cls}" style="display:grid"><span class="ic">${ic}</span><span><span class="lb">${esc(label)}</span> <span class="ms">${esc(msg)}</span>${tip ? `<div class="tp">${esc(tip)}</div>` : ""}</span></li>`;
   let h = `<div class="rsent"><h2>前回からの変化（${p.attempt}回目）</h2><ul class="finds">`;
   p.fixed.forEach(f => { h += line(f.mastered ? "◎" : "✓", "ok", `${f.k + 1}文目 ${f.label}`, (f.mastered ? "克服！2回続けてできました" : "改善しました") + (f.prev != null && f.now != null ? `（${fmtMetric(f.prev, f.unit)} → ${fmtMetric(f.now, f.unit)}）` : ""), f.mastered ? "" : "次も同じようにできたら克服です"); });
-  p.still.forEach(f => { h += line("✗", "ng", `${f.k + 1}文目 ${f.label}`, `まだ（${f.count}回連続）` + (f.prev != null && f.now != null ? `${fmtMetric(f.prev, f.unit)} → ${fmtMetric(f.now, f.unit)}` : "") + (f.target != null ? `・目標 ${fmtMetric(f.target, f.unit)}${f.unit === "点" ? "以上" : "以下"}` : ""), "次はこう練習：" + f.advice); });
+  p.still.filter(f => !f.weak).forEach(f => { h += line("✗", "ng", `${f.k + 1}文目 ${f.label}`, `まだ（${f.count}回連続）` + (f.prev != null && f.now != null ? `${fmtMetric(f.prev, f.unit)} → ${fmtMetric(f.now, f.unit)}` : "") + (f.target != null ? `・目標 ${fmtMetric(f.target, f.unit)}${f.unit === "点" ? "以上" : "以下"}` : ""), "次はこう練習：" + f.advice); });
   if (p.fresh.length) h += line("△", "warn", "新しい課題", `${p.fresh.length}件（下の各文に表示）`, "");
-  if (!p.fixed.length && !p.still.length && !p.fresh.length) h += line("✓", "ok", "課題なし", "前回の課題はすべて解決済みです", "");
+  if (!p.fixed.length && !p.still.length && !p.fresh.length && !(p.weak || []).length) h += line("✓", "ok", "課題なし", "前回の課題はすべて解決済みです", "");
+  if (!/<li/.test(h)) return "";                                   // everything left is listed as 苦手 above
   return h + "</ul></div>";
 }
 
 /* ---------- report ---------- */
+/* the few things worth working on first, then the spots missed again and again */
+function focusHTML(r){
+  let h = "";
+  if (r.focus) h += `<div class="focus"><h2>今回の重点</h2>` + (r.focus.length ? r.focus.map((f, n) => `<div class="fitem"><div class="fh"><b>${n + 1}</b><span class="ft">${esc(f.title)}</span><span class="chip">${esc(f.kind)}</span></div>
+      <div class="fx">${f.key === "pace" ? `語の長さが、お手本の約${f.pace.toFixed(1)}倍です` : f.items.map(i => `${i.k + 1}文目 ${esc(i.label)}${i.again ? ' <span class="chip wk">苦手</span>' : ""}`).join("、") + (f.count > f.items.length ? ` ほか${f.count - f.items.length}か所` : "")}</div>
+      <div class="sub">${esc(f.why)}</div><div class="fp">練習：${esc(f.how)}</div></div>`).join("") + `<div class="sub">聞き取りと話す力に効く順に、3つまで選んでいます。まずここだけ直せば十分です。</div>`
+    : `<div class="sub">大きな課題はありません。スピードを上げるか、英文を隠して挑戦しましょう。</div>`) + `</div>`;
+  const w = r.progress && r.progress.weak || [];
+  if (w.length) h += `<div class="rsent"><h2>この教材の苦手（${w.length}）</h2><div class="sub">何度もまちがえている所です。2回続けてできたら克服です。</div><ul class="finds">` +
+    w.map(f => `<li class="ng" style="display:grid"><span class="ic">!</span><span><span class="lb">${f.k + 1}文目 ${esc(f.label)}</span> <span class="ms">${f.tries}まちがい${f.now != null && f.target != null ? `・今回 ${fmtMetric(f.now, f.unit)}（目標 ${fmtMetric(f.target, f.unit)}${f.unit === "点" ? "以上" : "以下"}）` : ""}</span><div class="tp">次はこう練習：${esc(f.advice)}</div></span></li>`).join("") + `</ul></div>`;
+  return h;
+}
 function basis(r){
   const n = r.sentences.filter(s => s.byModel).length;
   if (!n) return "つながりと弱形は、固定の目安で判定しています。";
@@ -1151,7 +1179,7 @@ function renderReport(r){
     <div class="tiles">${tile(t.pron,"総合",true)}${tile(t.acc,"正確さ")}${tile(t.flu,"流暢さ")}${tile(t.pros,"抑揚")}${tile(t.comp,"完全さ")}</div>
     <div class="sub">直したいところ ${ng}か所。赤い ‿ はつながっていない所、色の付いた語は発音が崩れた語です。</div>
     <div class="sub">${basis(r)}</div>
-    <label class="toggle"><input type="checkbox" id="showAll"> できている所も表示</label>${progressHTML(r.progress)}`);
+    <label class="toggle"><input type="checkbox" id="showAll"> できている所も表示</label>${focusHTML(r)}${progressHTML(r.progress)}`);
   const audioUrl = takeAudio.get(r.id);
   let player = null;
   if (audioUrl){ player = new Audio(audioUrl); }
@@ -1184,6 +1212,7 @@ function renderReport(r){
       li.innerHTML = `<span class="ic">${ICON[f.status]}</span><span><span class="lb"></span> <span class="ms"></span><div class="tp"></div></span>`;
       li.querySelector(".lb").textContent = f.label; li.querySelector(".ms").textContent = f.msg;
       li.querySelector(".tp").textContent = f.status === "ok" ? "" : f.tip || "";
+      if (r.progress && (r.progress.weak || []).some(w => w.id === issueId(k, f))) li.querySelector(".lb").insertAdjacentHTML("afterend", ' <span class="chip wk">苦手</span>');
       ul.appendChild(li);
     });
     if (!s.findings.some(f => f.status === "ng" || f.status === "warn")){
@@ -1213,7 +1242,9 @@ function claudePrompt(r){
   }).join("\n");
   return `英語のシャドーイングの発音評価結果です（Azureの発音評価による実測）。日本人学習者向けに、カタカナや口の動きなど感覚的にわかる言葉で、優先度の高い順に3〜5つ、具体的な直し方と練習法を教えてください。リンキング・弱形・脱落など音の変化に特に注目してください。
 
-${r.progress && r.progress.attempt > 1 ? `同じ英文の${r.progress.attempt}回目の提出です。何度やっても直らない課題: ${r.progress.still.map(x => `${x.k + 1}文目「${x.label}」(${x.count}回連続)`).join("、") || "なし"}。直らない課題は特に、これまでと違う角度の練習法を提案してください。
+${r.progress && r.progress.attempt > 1 ? `同じ英文の${r.progress.attempt}回目の提出です。何度やっても直らない課題: ${(r.progress.weak && r.progress.weak.length ? r.progress.weak.map(x => `${x.k + 1}文目「${x.label}」(${x.tries})`) : r.progress.still.map(x => `${x.k + 1}文目「${x.label}」(${x.count}回連続)`)).join("、") || "なし"}。直らない課題は特に、これまでと違う角度の練習法を提案してください。
+
+` : ""}${r.focus && r.focus.length ? `アプリが選んだ重点: ${r.focus.map(f => f.title).join("、")}
 
 ` : ""}総合 ${r.total.pron} / 正確さ ${r.total.acc} / 流暢さ ${r.total.flu} / 抑揚 ${r.total.pros} / 完全さ ${r.total.comp}（スピード ${r.rate}×）
 
