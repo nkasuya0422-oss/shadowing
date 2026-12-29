@@ -539,17 +539,36 @@ document.addEventListener("visibilitychange", () => { if (document.hidden && !se
 window.addEventListener("pagehide", () => releaseMic());
 /* raw = the voice as it is: noise reduction and auto volume shave off weak vowels and final consonants,
    which are exactly what shadowing is judged on. Needs earphones, or the model leaks into the take. */
-let micRaw = false;
-async function getMic(raw = false){
-  if (micStream && micRaw === raw && micStream.getAudioTracks().some(t => t.readyState === "live")) return micStream;
-  releaseMic();
-  const clean = !raw;
-  micStream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:clean, noiseSuppression:clean, autoGainControl:clean}});
-  micRaw = raw;
+let micKind = "";
+/* phone = the iPhone's own microphone even with earphones connected. Bluetooth earphones drop to a call-quality
+   connection while their microphone is in use, which makes the recording muffled. Microphones can be told apart only
+   after one has been opened, so the first take opens twice; if the iPhone's cannot be opened, whichever iOS picks is used. */
+async function getMic(raw = false, phone = false){
+  const kind = `${raw}|${phone}`, md = navigator.mediaDevices, clean = !raw;
+  if (micStream && micKind === kind && micStream.getAudioTracks().some(t => t.readyState === "live")) return micStream;
+  releaseMic(); micKind = kind;
+  const open = id => md.getUserMedia({audio: Object.assign({echoCancellation:clean, noiseSuppression:clean, autoGainControl:clean}, id ? {deviceId:{exact:id}} : {})});
+  const phoneId = async () => {
+    try {
+      const l = (await md.enumerateDevices()).filter(d => d.kind === "audioinput"), own = l.find(d => d.deviceId && /iPhone|iPad|内蔵|built-?in/i.test(d.label));
+      return l.length > 1 && own ? own.deviceId : "";
+    } catch(e){ return ""; }
+  };
+  let id = phone ? await phoneId() : "";
+  if (!id){
+    micStream = await open();
+    if (!phone || !(id = await phoneId())) return micStream;
+    releaseMic();
+  }
+  try { micStream = await open(id); } catch(e){ micStream = await open(); }
   return micStream;
 }
 $("noPhones").checked = store.get("noPhones", false);
-$("noPhones").addEventListener("change", e => store.set("noPhones", e.target.checked));
+$("micPick").value = store.get("micPick", "phone");
+const syncMicPick = () => { $("micField").hidden = $("noPhones").checked; };
+syncMicPick();
+$("noPhones").addEventListener("change", e => { store.set("noPhones", e.target.checked); syncMicPick(); });
+$("micPick").addEventListener("change", e => store.set("micPick", e.target.value));
 
 async function startSession(){
   if (session) return;
@@ -558,13 +577,15 @@ async function startSession(){
   try { $("status").textContent = "準備中"; await prepareModel(); }
   catch(e){ $("recBtn").disabled = false; $("status").textContent = "待機中"; azError(e); return; }
   let stream;
-  try { stream = await getMic(!$("noPhones").checked); }
+  const phoneMic = !$("noPhones").checked && $("micPick").value === "phone";
+  try { stream = await getMic(!$("noPhones").checked, phoneMic); }
   catch(e){ $("recBtn").disabled = false; $("status").textContent = "マイク不可"; toast("マイクを使えませんでした。iPhoneの 設定 → Safari → マイク を「許可」にして、もう一度試してください。"); return; }
   if (actx && actx.state !== "running"){ try { await actx.resume(); } catch(e){} }
   const mime = pickMime();
   if (mime === null){ $("recBtn").disabled = false; toast("このブラウザは録音に対応していません。"); return; }
 
-  const s = {chunks: [], starts: [], stopping: false, script: JSON.parse(JSON.stringify(current)), rate: Number($("rate").value), file: !!modelUrl, modelUrl, voice: $("voice").value};
+  const s = {chunks: [], starts: [], stopping: false, script: JSON.parse(JSON.stringify(current)), rate: Number($("rate").value), file: !!modelUrl, modelUrl, voice: $("voice").value,
+    phoneMic, mic: (stream.getAudioTracks()[0] || {}).label || ""};
   session = s; $("recBtn").disabled = false; setRecUI(true);
   try { wakeLock = await navigator.wakeLock?.request("screen"); } catch(e){}
   s.rec = mime ? new MediaRecorder(stream, {mimeType: mime}) : new MediaRecorder(stream);
@@ -596,8 +617,8 @@ async function finishSession(){
   if (!s.chunks.length){ toast("録音できませんでした。マイクの許可を確認してください。"); return; }
   if (s.starts.length === s.script.sentences.length) practised(s.script);       // recorded to the last sentence
   const blob = new Blob(s.chunks, {type: s.chunks[0].type || "audio/mp4"});
-  const url = URL.createObjectURL(await listenable(blob));
-  takes.unshift({id: Date.now(), blob, url, starts: s.starts, end: s.end, script: s.script, rate: s.rate, file: s.file, modelUrl: s.modelUrl, voice: s.voice,
+  const heard = await listenable(blob), url = URL.createObjectURL(heard.blob);
+  takes.unshift({id: Date.now(), blob, url, starts: s.starts, end: s.end, script: s.script, rate: s.rate, file: s.file, modelUrl: s.modelUrl, voice: s.voice, mic: s.mic, phoneMic: s.phoneMic, top: heard.top,
     when: new Date().toLocaleTimeString("ja-JP", {hour:"2-digit", minute:"2-digit"})});
   while (takes.length > 5){ const t = takes.pop(); URL.revokeObjectURL(t.url); }
   renderTakes();
@@ -840,6 +861,11 @@ function renderTakes(){
       <div class="row"><button class="btn small" data-a="submit">提出して添削</button><button class="btn ghost small" data-a="overlay">お手本と重ねて聞く</button></div>`;
     d.querySelector("b").textContent = `録音 ${takes.length - k}`;
     d.querySelector(".sub").textContent = `${t.when}・${t.script.title}・${t.rate.toFixed(2)}×`;
+    const muffled = t.top != null && t.top < 10;                   // call-quality Bluetooth ends at 4 or 8 kHz
+    const q = document.createElement("div"); q.className = muffled && t.phoneMic ? "err" : "sub";
+    q.textContent = [t.mic ? `マイク：${t.mic}` : "", t.top == null ? "" : `音質：${muffled ? "こもり気味" : "良い"}（約${t.top}kHzまで）`].filter(Boolean).join("・") +
+      (muffled && t.phoneMic ? "。イヤホンのマイクで録れた可能性があります。" : "");
+    if (q.textContent) d.querySelector(".hd").after(q);
     d.querySelector("audio").src = t.url;
     d.querySelector('[data-a="submit"]').addEventListener("click", () => submit(t));
     d.querySelector('[data-a="overlay"]').addEventListener("click", async () => {
@@ -865,18 +891,20 @@ async function decode16k(blob){
   return out.getChannelData(0);
 }
 /* With echo cancellation off, iOS Safari records stereo with the voice on the left only. For listening back,
-   keep the channel that has the voice, as mono, so it plays in both ears. Scoring still uses the original blob. */
+   keep the channel that has the voice, as mono, so it plays in both ears, and bring a quiet voice up. Scoring still uses
+   the original blob. Decoded at 48 kHz, because the live context may be running at the earphones' lower rate.
+   top = the highest frequency (kHz) in the recording, or null if unknown. */
 async function listenable(blob){
   try {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    const ctx = actx || new AC();
-    const buf = await new Promise((res, rej) => { blob.arrayBuffer().then(ab => ctx.decodeAudioData(ab, res, rej)).catch(rej); });
-    if (ctx !== actx){ try { ctx.close(); } catch(e){} }
-    if (buf.numberOfChannels < 2) return blob;
+    const ctx = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 1, 48000);
+    const buf = await new Promise((res, rej) => { blob.arrayBuffer().then(ab => { const p = ctx.decodeAudioData(ab, res, rej); if (p && p.catch) p.catch(rej); }).catch(rej); });
     const level = d => { let e = 0; for (let i = 0; i < d.length; i++) e += d[i] * d[i]; return e; };
-    const a = buf.getChannelData(0), b = buf.getChannelData(1);
-    return wav(level(b) > level(a) ? b : a, buf.sampleRate);
-  } catch(e){ return blob; }                                      // the recording itself matters more than how it plays
+    let x = buf.getChannelData(0);
+    if (buf.numberOfChannels > 1 && level(buf.getChannelData(1)) > level(x)) x = buf.getChannelData(1);
+    let loud = x; try { loud = normalizeLevel(x); } catch(e){}      // nothing but silence: leave it
+    let top = null; try { top = Material.voiceTop(x, buf.sampleRate); } catch(e){}
+    return {blob: buf.numberOfChannels < 2 && loud === x ? blob : wav(loud, buf.sampleRate), top};
+  } catch(e){ return {blob, top: null}; }                                      // the recording itself matters more than how it plays
 }
 function wav(samples, sr = 16000){
   const b = new ArrayBuffer(44 + samples.length * 2), v = new DataView(b);

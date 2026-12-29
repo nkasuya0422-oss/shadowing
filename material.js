@@ -144,6 +144,36 @@ function splitTake(pcm, sr, starts) {
   return segs;
 }
 
+/* ---------- how clear a recording is ---------- */
+/* The highest frequency (kHz) that carries any voice. Bluetooth earphones in call mode stop at about 4, 8 or 12;
+   a phone's own microphone goes on to 14 or more. s, f and th sounds live up there. */
+function voiceTop(pcm, sr){
+  const N = 1024, hop = Math.max(N, Math.floor(pcm.length / 1500)), bands = Math.floor(sr / 2000), all = Array.from({length: bands}, () => []);
+  const re = new Float32Array(N), im = new Float32Array(N);
+  for (let at = 0; at + N <= pcm.length; at += hop){
+    for (let i = 0; i < N; i++){                                    // Hann window, bit-reversed order
+      let r = 0; for (let b = 1, k = i; b < N; b <<= 1, k >>= 1) r = r << 1 | k & 1;
+      re[r] = pcm[at + i] * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / N)); im[r] = 0;
+    }
+    for (let len = 2; len <= N; len <<= 1) for (let k = 0; k < len / 2; k++){
+      const wr = Math.cos(2 * Math.PI * k / len), wi = -Math.sin(2 * Math.PI * k / len);
+      for (let i = k; i < N; i += len){
+        const j = i + len / 2, xr = re[j] * wr - im[j] * wi, xi = re[j] * wi + im[j] * wr;
+        re[j] = re[i] - xr; im[j] = im[i] - xi; re[i] += xr; im[i] += xi;
+      }
+    }
+    const e = new Float64Array(bands), n = new Float64Array(bands);
+    for (let i = 1; i < N / 2; i++){ const b = Math.floor(i * sr / N / 1000); if (b < bands){ e[b] += re[i] * re[i] + im[i] * im[i]; n[b]++; } }
+    for (let b = 0; b < bands; b++) all[b].push(e[b] / (n[b] || 1));
+  }
+  if (!all.length || all[0].length < 10) return null;
+  const loud = all.map(v => v.sort((x, y) => x - y)[Math.floor(v.length * 0.98)]), ref = Math.max(...loud.slice(0, 4));
+  if (!(ref > 0)) return null;
+  let top = 0;
+  while (top < bands && loud[top] > ref * 1e-6) top++;              // 60 dB below the voice = nothing there
+  return top;
+}
+
 /* ---------- speed without changing pitch (WSOLA) ---------- */
 function stretch(x, rate, sr) {
   if (Math.abs(rate - 1) < 0.01) return x;
@@ -195,6 +225,6 @@ function id3Title(bytes) {
   return "";
 }
 
-const api = {splitText, parseSentences, voiced, fitSentences, trim, splitTake, stretch, id3Title};
+const api = {splitText, parseSentences, voiced, fitSentences, trim, splitTake, voiceTop, stretch, id3Title};
 if (typeof module !== "undefined" && module.exports) module.exports = api; else root.Material = api;
 })(typeof window !== "undefined" ? window : globalThis);
