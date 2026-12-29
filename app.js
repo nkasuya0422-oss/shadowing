@@ -59,6 +59,7 @@ function showTab(p){
   ["src","practice","report","versant","settings"].forEach(k => $("p-"+k).hidden = k !== p);
   document.querySelector(".dock").hidden = p === "versant";
   if (p !== "practice") stopOne();
+  if (p !== "src") stopCut();
   if (window.Versant){ if (p === "versant") window.Versant.show(); else if (showTab.last === "versant") window.Versant.cancel(); }
   showTab.last = p;
   window.scrollTo(0, 0);
@@ -121,6 +122,7 @@ function setScript(s){
 }
 function render(){
   $("curTitle").textContent = current.title;
+  syncVoiceField(); renderMats();
   if (typeof renderIssues === "function") try { renderIssues(); } catch(e){}
   const box = $("script"); box.innerHTML = "";
   current.sentences.forEach((s, i) => {
@@ -164,16 +166,7 @@ const applyView = () => {
 
 $("ownBtn").addEventListener("click", () => {
   const raw = $("own").value.trim(); if (!raw) return;
-  let sentences = [];
-  if (raw.includes("|")){
-    raw.split(/\n+/).forEach(line => {
-      const [en, ja] = line.split("|").map(x => (x || "").trim());
-      if (en) sentences.push({en: en.replace(/^\d+[.)]\s*/, ""), ja: ja || ""});
-    });
-  } else {
-    const parts = raw.replace(/\s+/g," ").match(/[^.!?]+[.!?]+["')\]]*|[^.!?]+$/g) || [raw];
-    sentences = parts.map(p => ({en: p.trim(), ja: ""})).filter(p => p.en);
-  }
+  const sentences = Material.parseSentences(raw);
   if (!sentences.length) return;
   setScript({title: sentences[0].en.split(/\s+/).slice(0,4).join(" ") + "…", level:"", sentences});
   showTab("practice");
@@ -191,15 +184,203 @@ $("audioFile").addEventListener("change", e => {
   modelFile = f; modelUrl = URL.createObjectURL(f);
   $("script").classList.add("file-model");
   $("audioName").textContent = "お手本: " + f.name;
-  $("audioClear").hidden = false; $("voiceField").hidden = true;
+  $("audioClear").hidden = false; syncVoiceField();
 });
-$("audioClear").addEventListener("click", () => {
+$("audioClear").addEventListener("click", clearModelFile);
+function clearModelFile(){
   if (modelUrl) URL.revokeObjectURL(modelUrl);
   modelFile = null; modelUrl = null; $("audioFile").value = "";
   $("script").classList.remove("file-model");
   $("audioName").textContent = "未選択（合成音声を使用）";
-  $("audioClear").hidden = true; $("voiceField").hidden = false;
+  $("audioClear").hidden = true; syncVoiceField();
+}
+
+/* ---------- マイ教材: the learner's own audio and text. Kept only on this device (IndexedDB), never uploaded
+   to the repository. Each sentence becomes a clip cut from the recording, so repeat, per-sentence play,
+   recording and scoring work the same way as with an Azure voice. ---------- */
+const usingMat = () => !modelUrl && !!current.mat;
+function syncVoiceField(){ $("voiceField").hidden = !!modelUrl || !!current.mat; }
+const matDB = () => new Promise((res, rej) => {
+  const q = indexedDB.open("shadowing", 1);
+  q.onupgradeneeded = () => { q.result.createObjectStore("meta", {keyPath: "id"}); q.result.createObjectStore("audio"); };
+  q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error);
 });
+async function matTx(write, fn){
+  const db = await matDB();
+  return new Promise((res, rej) => {
+    const t = db.transaction(["meta", "audio"], write ? "readwrite" : "readonly"), r = fn(t.objectStore("meta"), t.objectStore("audio"));
+    t.oncomplete = () => { db.close(); res(r && r.result); };
+    t.onabort = t.onerror = () => { db.close(); rej(t.error || new Error("matdb")); };
+  });
+}
+let mats = [];
+const byTitle = (a, b) => a.title.localeCompare(b.title, "ja", {numeric: true});
+const matsReady = matTx(false, meta => meta.getAll()).then(list => { mats = list.sort(byTitle); }).catch(() => {});
+const matOf = id => mats.find(m => m.id === id);
+const matScript = m => ({title: m.title, level: "マイ教材", mat: m.id, sentences: m.sentences});
+const saveMat = m => matTx(true, meta => meta.put(m));
+
+const MAT_SR = 24000;
+async function matDecode(ab){
+  const ctx = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 1, MAT_SR);
+  const buf = await new Promise((res, rej) => { const p = ctx.decodeAudioData(ab, res, rej); if (p && p.catch) p.catch(rej); });
+  const x = buf.getChannelData(0); if (buf.numberOfChannels < 2) return x;
+  const y = buf.getChannelData(1), out = new Float32Array(x.length);
+  for (let i = 0; i < x.length; i++) out[i] = (x[i] + y[i]) / 2;
+  return out;
+}
+let matAudio = {id: null, pcm: null};                             // one decoded recording at a time, to spare memory
+async function matPcm(id){
+  if (matAudio.id === id) return matAudio.pcm;
+  const ab = await matTx(false, (_, audio) => audio.get(id)); if (!ab) throw new Error("mat-gone");
+  const pcm = matDecode(ab); matAudio = {id, pcm};                // parallel callers share the same promise
+  try { return await pcm; } catch(e){ matAudio = {id: null, pcm: null}; throw new Error("mat-decode"); }
+}
+const matClips = new Map();
+/* one sentence at the given speed, as the URL of a WAV (rate 1 = as recorded) */
+async function matClip(id, i, rate){
+  await matsReady;
+  const m = matOf(id); if (!m || !m.bounds || !m.sentences[i]) throw new Error("mat-gone");
+  const k = `${id}|${m.bounds[i]}|${m.bounds[i+1]}|${rate}`;
+  if (matClips.has(k)) return matClips.get(k);
+  const pcm = await matPcm(id), t = Material.trim(pcm, MAT_SR, m.bounds[i], m.bounds[i+1]);
+  await wait(0);                                                   // let the screen update between sentences
+  const url = URL.createObjectURL(wav(Material.stretch(pcm.subarray(Math.floor(t.a * MAT_SR), Math.floor(t.b * MAT_SR)), rate, MAT_SR), MAT_SR));
+  matClips.set(k, url);
+  for (const [old, u] of matClips){                                // newest clips only
+    if (matClips.size <= Math.max(40, m.sentences.length + 5)) break;
+    matClips.delete(old); bufCache.delete(u); URL.revokeObjectURL(u);
+  }
+  return url;
+}
+/* the model voice of sentence i, whichever kind the current material uses */
+const modelClip = (i, voice, rate) => usingMat() ? matClip(current.mat, i, rate) : azClip(current.sentences[i].en, voice, rate);
+
+const mmss = s => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
+function renderMats(){
+  const box = $("mats"); box.innerHTML = "";
+  mats.forEach(m => {
+    const d = document.createElement("div"); d.className = "mrow";
+    d.innerHTML = `<button class="ex"><span><span class="t"></span><div class="sub"></div></span></button><button class="btn ghost small">編集</button>`;
+    d.children[0].classList.toggle("on", current.mat === m.id);
+    const check = m.bounds ? m.sure.filter(x => !x).length : 0;
+    d.querySelector(".t").textContent = m.title;
+    d.querySelector(".sub").textContent = m.bounds ? `${m.sentences.length}文・${mmss(m.dur)}${check ? `・区切りの確認 ${check}か所` : ""}` : `${mmss(m.dur)}・英文を入れると使えます`;
+    d.children[0].addEventListener("click", () => { if (!m.bounds){ openMat(m.id); return; } clearModelFile(); setScript(matScript(m)); showTab("practice"); });
+    d.children[1].addEventListener("click", () => openMat(m.id));
+    box.appendChild(d);
+  });
+}
+const matMsg = (t, err) => { $("matMsg").textContent = t; $("matMsg").className = err ? "err" : "sub"; };
+$("matFiles").addEventListener("change", async e => {
+  const files = [...e.target.files]; e.target.value = ""; if (!files.length) return;
+  await matsReady;
+  let added = 0, same = 0; const failed = [];
+  for (const f of files){
+    matMsg(`取り込み中… ${added + same + failed.length + 1}/${files.length}`);
+    if (mats.some(m => m.file === f.name && m.size === f.size)){ same++; continue; }
+    try {
+      const ab = await f.arrayBuffer(), title = Material.id3Title(new Uint8Array(ab)) || f.name.replace(/\.[^.]+$/, "");
+      const pcm = await matDecode(ab.slice(0));                    // decoding empties the buffer it is given
+      const m = {id: "m" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), title, file: f.name, size: f.size, dur: pcm.length / MAT_SR, text: "", sentences: [], bounds: null, sure: [], pauses: []};
+      await matTx(true, (meta, audio) => { meta.put(m); audio.put(ab, m.id); });
+      mats.push(m); added++;
+    } catch(err){ failed.push(f.name); }
+  }
+  mats.sort(byTitle); renderMats();
+  matMsg([added ? `${added}本を取り込みました。それぞれに英文を入れてください。` : "", same ? `${same}本は取り込み済みでした。` : "", failed.length ? `取り込めなかったファイル: ${failed.join("、")}` : ""].join(""), !!failed.length);
+  try { navigator.storage && navigator.storage.persist && await navigator.storage.persist(); } catch(err){}
+});
+
+let editId = null, editRun = 0, cutOn = false;
+/* text pasted but not saved is easy to lose, so ask before leaving it */
+function leaveEdit(){
+  const m = matOf(editId), text = $("matText").value.trim();
+  return !m || !text || text === m.text || confirm("英文がまだ保存されていません。保存せずに閉じますか？");
+}
+function stopCut(){ if (!cutOn) return; cutOn = false; editRun++; stopModel(); setAudioSession("auto"); }
+function openMat(id){
+  const m = matOf(id); if (!m || session || (id !== editId && !leaveEdit())) return;
+  if (repeating) stopRepeat(); stopOne(); stopCut(); stopModel();
+  editId = id; $("matEdit").hidden = false;
+  $("matTitle").value = m.title; $("matText").value = m.text; editMsg("");
+  renderCuts(); $("matEdit").scrollIntoView({behavior: "smooth", block: "start"});
+}
+function closeMat(){ stopCut(); editId = null; $("matEdit").hidden = true; }
+const editMsg = (t, err) => { $("matEditMsg").textContent = t; $("matEditMsg").className = err ? "err" : "sub"; };
+/* the practice screen follows edits to the material it is showing */
+function matChanged(m){ renderMats(); if (current.mat === m.id && m.bounds) setScript(matScript(m)); }
+$("matSave").addEventListener("click", async () => {
+  const m = matOf(editId); if (!m) return;
+  const text = $("matText").value.trim(), title = $("matTitle").value.trim() || m.title;
+  const sentences = Material.parseSentences(text);
+  if (!sentences.length){ editMsg("英文を入れてください。", true); return; }
+  if (m.bounds && text === m.text){                                // only the title changed: keep hand-made corrections
+    m.title = title;
+    try { await saveMat(m); } catch(e){ editMsg("保存できませんでした。iPhoneの空き容量を確認してください。", true); return; }
+    mats.sort(byTitle); matChanged(m); editMsg("保存しました。"); return;
+  }
+  if (m.bounds && m.edited && !confirm("英文が変わったので、文の区切りを作り直します。手で直した区切りは消えます。よろしいですか？")) return;
+  $("matSave").disabled = true; editMsg("音声に合わせて文を区切っています…");
+  try {
+    const pcm = await matPcm(m.id); await wait(30);
+    const r = Material.fitSentences(pcm, MAT_SR, sentences.map(s => s.en));
+    Object.assign(m, {title, text, sentences, bounds: r.bounds, sure: r.sure, pauses: r.pauses, edited: false});
+    await saveMat(m); mats.sort(byTitle); matChanged(m); renderCuts();
+    const n = r.sure.filter(x => !x).length;
+    editMsg(`${sentences.length}文に区切りました。` + (n ? `「要確認」の${n}文を聞いて、ずれていたら始まりを直してください。` : "いくつか聞いて、ずれていないか確かめてください。"));
+  } catch(e){ editMsg("区切れませんでした。音声を取り込み直してください。", true); }
+  $("matSave").disabled = false;
+});
+$("matClose").addEventListener("click", () => { if (!leaveEdit()) return; closeMat(); $("matCard").scrollIntoView({behavior: "smooth", block: "start"}); });
+$("matUse").addEventListener("click", () => { const m = matOf(editId); if (!m || !m.bounds || !leaveEdit()) return; closeMat(); clearModelFile(); setScript(matScript(m)); showTab("practice"); });
+$("matDelete").addEventListener("click", async () => {
+  const m = matOf(editId); if (!m || !confirm(`「${m.title}」を削除します。音声・英文・区切りがこのiPhoneから消えます。`)) return;
+  try { await matTx(true, (meta, audio) => { meta.delete(m.id); audio.delete(m.id); }); } catch(e){ editMsg("削除できませんでした。", true); return; }
+  mats = mats.filter(x => x !== m); closeMat();
+  if (matAudio.id === m.id) matAudio = {id: null, pcm: null};
+  if (current.mat === m.id) setScript(EXAMPLES[0]); else renderMats();
+  matMsg("削除しました。");
+});
+/* the editor's list: listen to each sentence and move where it starts (which is also where the one before it ends) */
+function renderCuts(){
+  const m = matOf(editId), box = $("matCuts"); box.innerHTML = "";
+  $("matUse").hidden = !m || !m.bounds; if (!m || !m.bounds) return;
+  m.sentences.forEach((s, i) => {
+    const d = document.createElement("div"); d.className = "cut";
+    d.innerHTML = `<div class="row"><span class="no">${String(i + 1).padStart(2, "0")}</span><span class="sub tm"></span><span class="chip" hidden>要確認</span></div><div class="ct"></div>
+      <button class="btn ghost small" data-a="play">▶\uFE0E この文を聞く</button>
+      <div class="cutctl"><button data-a="prev">≪ 前の間</button><button data-a="back">−0.1秒</button><button data-a="fwd">＋0.1秒</button><button data-a="next">次の間 ≫</button></div>`;
+    d.querySelector(".tm").textContent = `始まり ${m.bounds[i].toFixed(1)}秒`;
+    d.querySelector(".chip").hidden = m.sure[i]; d.querySelector(".ct").textContent = s.en;
+    d.querySelector('[data-a="play"]').addEventListener("click", () => playCut(i));
+    d.querySelectorAll(".cutctl button").forEach(b => b.addEventListener("click", () => moveCut(i, b.dataset.a)));
+    box.appendChild(d);
+  });
+}
+async function playCut(i, sec){
+  const m = matOf(editId); if (!m || session) return;
+  if (repeating) stopRepeat();
+  stopModel(); setAudioSession("playback"); unlockAudio(); const run = ++editRun; cutOn = true;
+  try {
+    const url = await matClip(m.id, i, 1); if (run !== editRun) return;
+    playUrl(url, 1, () => { if (sec) setTimeout(() => { if (run === editRun) stopModel(); }, sec * 1000); }, () => run === editRun)
+      .catch(() => editMsg("再生できませんでした。もう一度押してください。", true)).then(() => { if (run === editRun) stopCut(); });
+    if (!sec && !m.sure[i]){ m.sure[i] = true; saveMat(m).catch(() => {}); renderMats(); }   // listened to: no longer needs checking
+  } catch(e){ if (run === editRun) stopCut(); editMsg("再生できませんでした。もう一度押してください。", true); }
+}
+async function moveCut(i, how){
+  const m = matOf(editId); if (!m) return;
+  const now = m.bounds[i], lo = i ? m.bounds[i-1] + 0.3 : 0, hi = m.bounds[i+1] - 0.3;
+  const to = how === "back" ? now - 0.1 : how === "fwd" ? now + 0.1
+    : how === "prev" ? m.pauses.filter(p => p < now - 0.05).pop() : m.pauses.find(p => p > now + 0.05);
+  if (to == null || to < lo || to > hi){ editMsg("これ以上は動かせません。となりの文の区切りを先に直してください。", true); return; }
+  m.bounds[i] = +to.toFixed(3); m.sure[i] = true; m.edited = true; editMsg("");
+  const row = $("matCuts").children[i];
+  row.querySelector(".tm").textContent = `始まり ${m.bounds[i].toFixed(1)}秒`; row.querySelector(".chip").hidden = true;
+  playCut(i, 2);
+  try { await saveMat(m); renderMats(); } catch(e){ editMsg("保存できませんでした。", true); }
+}
 
 /* ---------- voices: Azure neural if configured, otherwise the device's natural voices ---------- */
 const synth = window.speechSynthesis;
@@ -250,10 +431,10 @@ async function azClip(text, voice, rate){
 }
 const usingAzureVoice = () => !modelUrl && $("voice").value.startsWith("az:");
 async function prepareModel(list = current.sentences){
-  if (!usingAzureVoice()) return;
+  if (!usingMat() && !usingAzureVoice()) return;
   const v = $("voice").value.slice(3), r = Number($("rate").value);
   let done = 0;
-  await Promise.all(list.map(async s => { await azClip(s.en, v, r); $("status").textContent = `準備 ${++done}/${list.length}`; }));
+  await Promise.all(list.map(async s => { await modelClip(current.sentences.indexOf(s), v, r); $("status").textContent = `準備 ${++done}/${list.length}`; }));
 }
 
 function speakDevice(text, onStart){
@@ -316,7 +497,7 @@ async function playModel(onSentence, from = 0, only = false){
   for (let i = from; i <= last; i++){
     if (token !== playToken) return;
     const text = current.sentences[i].en, start = () => onSentence && onSentence(i);
-    if (v.startsWith("az:")) await playUrl(await azClip(text, v.slice(3), r), 0, start, () => token === playToken);
+    if (usingMat() || v.startsWith("az:")) await playUrl(await modelClip(i, v.slice(3), r), 0, start, () => token === playToken);
     else if (synth) await speakDevice(text, start);
     else throw new Error("tts");
     if (token !== playToken) return;
@@ -428,7 +609,7 @@ function setRecUI(on){
   $("script").classList.toggle("busy", on);
 }
 $("recBtn").addEventListener("click", () => {
-  stopOne();
+  stopOne(); stopCut();
   if (mode === "repeat"){ if (repeating) stopRepeat(); else { unlockRepeatAudio(); unlockAudio(); startRepeat(); } return; }
   if (session) finishSession(); else { setAudioSession("play-and-record"); unlockAudio(); startSession(); }
 });
@@ -539,7 +720,7 @@ async function buildLoop(){
   const one = oneScope();
   const idx = one ? [repIdx] : current.sentences.map((_, i) => i);
   const bufs = [];
-  for (const i of idx) bufs.push(await getBuf(await azClip(current.sentences[i].en, v, r)));
+  for (const i of idx) bufs.push(await getBuf(await modelClip(i, v, r)));
   const sr = bufs[0].sampleRate, between = Math.round(0.3 * sr), tail = Math.round(gap * sr);
   const total = bufs.reduce((n, b, k) => n + b.length + (k < bufs.length - 1 ? between : tail), 0);
   const out = new Float32Array(total), offsets = [];
@@ -585,7 +766,7 @@ async function startRepeat(){
   try { $("status").textContent = "準備中"; await prepareModel(oneScope() ? [current.sentences[repIdx]] : undefined); }
   catch(e){ if (run === repRun) stopRepeat(); azError(e); return; }
 
-  if (usingAzureVoice() || modelUrl){
+  if (usingMat() || usingAzureVoice() || modelUrl){
     try {
       const L = await buildLoop();
       if (run !== repRun) return;
@@ -641,6 +822,7 @@ function alertInline(msg){
 function azError(e){
   const m = String(e && e.message || e);
   if (m === "nokey") return;
+  if (/^mat/.test(m)){ alertInline("教材の音声を読み込めませんでした。教材タブで音声を取り込み直してください。"); return; }
   if (/401|403/.test(m)) alertInline("Azureのキーかリージョンが違うようです。設定タブで確認してください。");
   else if (/tts|Failed to fetch|Load failed|NetworkError/.test(m)) alertInline("Azureに接続できませんでした。通信状況と、設定タブのキー・リージョンを確認してください。");
 }
@@ -741,8 +923,14 @@ async function assess(wavBlob, refText){
 
 /* The model voice, measured by the same Azure assessment as the learner. Each sentence is measured once
    per voice and speed, then kept on the device, so the free quota is hardly touched. */
-async function modelRef(take, text){
+async function modelRef(take, text, i){
   const store_ = store.get("modelref", {});
+  const keep = (key, ref) => {
+    store_[key] = ref;
+    const keys = Object.keys(store_);
+    keys.slice(0, Math.max(0, keys.length - 100)).forEach(k => delete store_[k]);   // newest 100 sentences
+    store.set("modelref", store_);
+  };
   try {
     if (take.file){
       if (!take.modelUrl) return null;
@@ -751,6 +939,19 @@ async function modelRef(take, text){
       const res = await assess(wav(pcm), text);
       return res.ok ? Coach.compactRef({words: Coach.addLevels(pcm, res.words)}, 1 / take.rate) : null;
     }
+    if (take.script.mat){                                          // measured once as recorded; the speed only scales the times
+      await matsReady;
+      const m = matOf(take.script.mat); if (!m || !m.bounds) return null;
+      const key = `1|${m.id}|${m.bounds[i]}-${m.bounds[i+1]}|${text}`;
+      if (!store_[key]){
+        const pcm = await decode16k(await (await fetch(await matClip(m.id, i, 1))).blob());
+        if (pcm.length > 16000 * 30) return null;
+        const res = await assess(wav(pcm), text);
+        if (!res.ok) return null;
+        keep(key, Coach.compactRef({words: Coach.addLevels(pcm, res.words)}));
+      }
+      return {words: store_[key].words.map(w => Object.assign({}, w, {off: w.off / take.rate, dur: w.dur / take.rate}))};
+    }
     const voice = take.voice && take.voice.startsWith("az:") ? take.voice.slice(3) : AZ_VOICES[0][0];
     const key = `1|${voice}|${take.rate}|${text}`;
     if (store_[key]){ return store_[key]; }
@@ -758,10 +959,7 @@ async function modelRef(take, text){
     const res = await assess(wav(pcm), text);
     if (!res.ok) return null;
     const ref = Coach.compactRef({words: Coach.addLevels(pcm, res.words)});
-    store_[key] = ref;
-    const keys = Object.keys(store_);
-    keys.slice(0, Math.max(0, keys.length - 100)).forEach(k => delete store_[k]);   // newest 100 sentences
-    store.set("modelref", store_);
+    keep(key, ref);
     return ref;
   } catch(e){ return null; }                                      // fall back to the fixed limits; the take is still judged
 }
@@ -794,7 +992,7 @@ async function submit(take){
       const res = await assess(wav(clip), g.text);
       Coach.addLevels(clip, res.words);
       prog(0.1 + 0.85 * (i + 0.5) / segs.length, `${i+1}/${segs.length}文目をお手本と比較中…`);
-      const j = Coach.judgeSentence(g.text, res, take.rate, await modelRef(take, g.text));
+      const j = Coach.judgeSentence(g.text, res, take.rate, await modelRef(take, g.text, i));
       out.push({en: g.text, ja: g.ja, a: g.a, b: g.b, scores: res.scores, heard: res.display, byModel: j.byModel, tempo: j.tempo,
         tok: j.map.map(w => w ? {acc: w.acc, err: w.err} : {acc: null, err: "Omission"}),
         findings: j.findings.map(f => ({type: f.type, i: f.i, j: f.j, status: f.status, label: f.label, msg: f.msg, tip: f.tip,
@@ -803,6 +1001,7 @@ async function submit(take){
     prog(1, "まとめ中…");
     const report = {id: take.id + "-" + Date.now(), date: new Date().toLocaleString("ja-JP", {month:"numeric", day:"numeric", hour:"2-digit", minute:"2-digit"}),
       title: take.script.title, rate: take.rate, sentences: out, total: totalScores(out)};
+    if (take.script.mat && !take.file) report.mat = take.script.mat;
     report.progress = trackProgress(report, take.script);
     takeAudio.set(report.id, take.url);
     const hist = store.get("reports", []); hist.unshift(report);
@@ -966,7 +1165,8 @@ function renderReport(r){
       stopModel(); unlockAudio();
       try {
         const v = $("voice").value;
-        if (v.startsWith("az:")) await playUrl(await azClip(s.en, v.slice(3), r.rate), 0);
+        if (r.mat) await playUrl(await matClip(r.mat, k, r.rate), 0);
+        else if (v.startsWith("az:")) await playUrl(await azClip(s.en, v.slice(3), r.rate), 0);
         else if (synth) await speakDevice(s.en);
       } catch(e){ azError(e); }
     });
@@ -1068,5 +1268,5 @@ async function loadDaily(){
   if (t && store.get("dailySeen", "") !== today && !session){ store.set("dailySeen", today); setScript(asScript(t)); }
 }
 
-render(); applyView(); loadVoices(); renderHist(); setMode(mode); loadDaily();
+render(); applyView(); loadVoices(); renderHist(); setMode(mode); matsReady.then(renderMats); loadDaily();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js", {updateViaCache: "none"}).catch(() => {});

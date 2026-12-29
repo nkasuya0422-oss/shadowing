@@ -56,6 +56,17 @@ input[type=file]{font-size:.85rem;color:var(--muted)}
 :focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .ex{display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%}
 .ex.on{border-color:var(--accent);background:var(--accent-soft)}
+#mats,#matCuts{display:flex;flex-direction:column;gap:8px}
+#mats:empty,#matCuts:empty{display:none}
+.mrow{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:stretch}
+.filebtn{text-align:center;font-size:1rem;position:relative}
+.filebtn:focus-within{outline:3px solid var(--accent);outline-offset:2px}
+.filebtn input{position:absolute;inset:0;width:100%;opacity:0}
+.btn.danger{color:var(--miss);border-color:var(--miss)}
+.cut{display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.cutctl{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.cutctl button{font:inherit;font-size:.8rem;font-weight:600;min-height:40px;padding:4px 2px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);white-space:nowrap}
+.cut .chip{background:var(--warn-soft);color:var(--warn)}
 .chip{font-size:.75rem;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent);white-space:nowrap}
 .note{font-size:.85rem;color:var(--muted);background:var(--bg);border-radius:10px;padding:10px 12px}
 .note ol{margin:4px 0 0;padding-left:1.3em}
@@ -203,6 +214,24 @@ audio{width:100%;height:40px}
 
   <!-- 教材 -->
   <section class="panel" id="p-src" hidden>
+    <div class="card" id="matCard">
+      <h2>マイ教材</h2>
+      <div class="sub">手持ちの音声を、1文ごとの再生・リピート・添削つきで使えます。音声と英文はこのiPhoneの中にだけ保存されます。</div>
+      <div id="mats"></div>
+      <label class="btn filebtn">音声を取り込む（まとめて選べます）<input type="file" id="matFiles" accept="audio/*,.mp3,.m4a,.wav" multiple></label>
+      <div class="sub" id="matMsg" role="status">ホーム画面からアプリを消すと教材も消えます。元の音声は残しておいてください。</div>
+    </div>
+    <div class="card" id="matEdit" hidden>
+      <h2>マイ教材の編集</h2>
+      <div class="field"><label for="matTitle">タイトル</label><input type="text" id="matTitle"></div>
+      <div class="field"><label for="matText">音声と同じ英文</label>
+        <textarea id="matText" placeholder="音声で読まれている英文を、そのまま全部貼ってください。改行は気にしなくて大丈夫です。"></textarea>
+        <div class="sub">iPhoneのカメラで本を写し、文字をコピーすると早く入れられます。和訳も出すときは、1行に「英文 | 和訳」の形で書きます。</div></div>
+      <div class="row"><button class="btn" id="matSave">保存して文に区切る</button><button class="btn" id="matUse" hidden>この教材で練習する</button></div>
+      <div class="sub" id="matEditMsg" role="status"></div>
+      <div id="matCuts"></div>
+      <div class="row"><button class="btn ghost" id="matClose">閉じる</button><button class="btn ghost danger" id="matDelete">この教材を削除</button></div>
+    </div>
     <div class="card" id="dailyCard" hidden>
       <h2>毎日の英文</h2>
       <div class="sub">毎朝5時ごろ、スピーキング練習の指摘から自動で作られます。</div>
@@ -225,7 +254,7 @@ audio{width:100%;height:40px}
     </div>
     <div class="card">
       <h2>お手本の音声ファイル（任意）</h2>
-      <div class="note">ポッドキャストなどの音声を使う場合に選びます。添削できるのは30秒以内の音声です。選ばなければ合成音声で読み上げます。</div>
+      <div class="note">短い音声を1回だけ使う場合に選びます。添削できるのは30秒以内です。長い音声やくり返し使う音声は、「マイ教材」に取り込んでください。選ばなければ合成音声で読み上げます。</div>
       <input type="file" id="audioFile" accept="audio/*,video/mp4">
       <div class="row"><span class="sub" id="audioName">未選択（合成音声を使用）</span><button class="btn ghost small" id="audioClear" hidden>解除</button></div>
     </div>
@@ -314,6 +343,7 @@ audio{width:100%;height:40px}
 </div></div>
 
 <script src="coach.js"></script>
+<script src="material.js"></script>
 <script src="app.js"></script>
 <script src="gen.js"></script>
 <script src="gen-hard.js"></script>

@@ -1,0 +1,169 @@
+"use strict";
+/* Pure logic for マイ教材 (the learner's own audio + text), no DOM: splitting text into sentences,
+   finding where each sentence is in the audio, changing speed without changing pitch, and reading
+   the title tag. Works in the browser and in Node (for tests). */
+(function (root) {
+
+/* ---------- text → sentences ---------- */
+const NO_BREAK = /(?:^|[\s("“‘'])(?:Mr|Mrs|Ms|Dr|Prof|St|Mt|vs|e\.g|i\.e|U\.S|U\.K|No|Fig|Jan|Feb|Aug|Sept|Oct|Nov|Dec|[A-Z])\.$/;
+function splitText(text) {
+  const t = text.replace(/[①-⑳]/g, " ").replace(/-[ \t]*\n\s*/g, "-").replace(/\s+/g, " ").trim();
+  const out = [];
+  let from = 0;
+  const re = /[.!?…]+["'”’)\]]*(?=\s+["'“‘(\[]*[A-Z0-9])/g;
+  for (let m; (m = re.exec(t)); ) {
+    const end = m.index + m[0].length;
+    if (m[0] === "." && NO_BREAK.test(t.slice(from, end)) && !/\bI\.$/.test(t.slice(from, end))) continue;
+    out.push(t.slice(from, end).trim()); from = end;
+  }
+  out.push(t.slice(from).trim());
+  return out.filter(s => /[A-Za-z0-9]/.test(s));
+}
+/* "英文 | 和訳" one per line, or plain English that is split into sentences */
+function parseSentences(raw) {
+  if (raw.includes("|")) return raw.split(/\n+/).map(line => {
+    const [en, ja] = line.split("|").map(x => (x || "").trim());
+    return {en: en.replace(/^\d+[.)]\s*/, ""), ja: ja || ""};
+  }).filter(s => s.en);
+  return splitText(raw).map(en => ({en, ja: ""}));
+}
+
+/* ---------- where the voice is ---------- */
+/* stretches of voice in seconds; gaps shorter than minGap are part of normal speech (closures of t, k, p…) */
+function voiced(pcm, sr, minGap) {
+  const F = Math.round(sr * 0.01), db = [];
+  for (let i = 0; i + F <= pcm.length; i += F) { let e = 0; for (let k = i; k < i + F; k++) e += pcm[k] * pcm[k]; db.push(10 * Math.log10(e / F + 1e-10)); }
+  if (!db.length) return [];
+  const s = db.slice().sort((a, b) => a - b), floor = s[Math.floor(s.length * 0.03)], loud = s[Math.floor(s.length * 0.95)];
+  const th = Math.max(loud - 34, Math.min(floor + 10, loud - 18));
+  const segs = [];
+  db.forEach((v, i) => {
+    if (v < th) return;
+    const a = i * 0.01, b = a + 0.01, last = segs[segs.length - 1];
+    if (last && a - last.b < minGap) last.b = b; else segs.push({a, b});
+  });
+  return segs.filter(x => x.b - x.a >= 0.05);                        // clicks and breaths
+}
+/* roughly how long a sentence takes to say */
+function weight(en) {
+  return en.replace(/[^A-Za-z0-9]/g, "").replace(/\d/g, "xxxx").length + en.split(/\s+/).length;
+}
+/* Finds the N+1 boundaries of N sentences. Pauses inside a sentence are often as long as those between
+   sentences, so the length of the text decides and the length of the pause helps.
+   Returns {bounds, sure, pauses}: bounds and pauses in seconds, sure[i] = the start of sentence i is reliable. */
+function fitSentences(pcm, sr, texts) {
+  const N = texts.length, dur = pcm.length / sr, w = texts.map(weight);
+  const wide = voiced(pcm, sr, 0.14);
+  const mid = (segs, j) => (segs[j].b + segs[j + 1].a) / 2;
+  const pauses = wide.slice(1).map((_, j) => mid(wide, j));
+  if (!N || !wide.length) return {bounds: [0, dur], sure: [false], pauses};
+  let segs = wide;
+  if (segs.length < N) segs = voiced(pcm, sr, 0.05);
+  const M = segs.length, len = segs.map(s => s.b - s.a);
+  const gap = segs.map((s, j) => j ? s.a - segs[j - 1].b : 9);       // the pause before piece j
+  if (M < N) {                                                       // hardly any pauses: share the time out by length
+    const total = w.reduce((a, b) => a + b, 0), a0 = segs[0].a, z = segs[M - 1].b;
+    let c = 0; const bounds = [Math.max(0, a0 - 0.1)];
+    w.forEach(x => { c += x; bounds.push(a0 + (z - a0) * c / total); });
+    bounds[N] = Math.min(dur, z + 0.3);
+    return {bounds, sure: w.map((_, i) => i === 0), pauses};
+  }
+  const C = [0], G = [0];                                            // running voice time, and the price of long pauses kept inside a sentence
+  for (let j = 0; j < M; j++) { C.push(C[j] + len[j]); G.push(G[j] + Math.max(0, gap[j] - 0.45) * 4); }
+  const starts = [0];                                                // a track may open with its number or title
+  for (let j = 1; j < M && segs[j].a < 8 && M - j >= N; j++) if (gap[j] >= 0.8 && C[j] < 3.5) starts.push(j);
+  let best = null;
+  starts.forEach(s0 => {
+    const unit = (C[M] - C[s0]) / w.reduce((a, b) => a + b, 0);
+    const cost = (i, a, b) => {                                      // sentence i spoken by pieces a..b-1
+      const want = w[i] * unit, off = (C[b] - C[a] - want) / (0.13 * want + 0.2);
+      return off * off + (G[b] - G[a + 1]) + (a > s0 ? 2 * (1 - Math.min(gap[a] / 0.7, 1)) : 0);
+    };
+    let prev = new Array(M + 1).fill(Infinity); prev[s0] = 0;
+    const back = [];
+    for (let i = 0; i < N; i++) {
+      const cur = new Array(M + 1).fill(Infinity), from = new Array(M + 1).fill(-1);
+      for (let b = s0 + i + 1; b <= M - (N - 1 - i); b++) for (let a = s0 + i; a < b; a++) {
+        const c = prev[a] + cost(i, a, b); if (c < cur[b]) { cur[b] = c; from[b] = a; }
+      }
+      back.push(from); prev = cur;
+    }
+    const total = prev[M] + (s0 ? 1 : 0);
+    if (best && total >= best.total) return;
+    const at = [M]; for (let i = N - 1; i >= 0; i--) at.unshift(back[i][at[0]]);
+    best = {total, at, cost};
+  });
+  const at = best.at;
+  const bounds = at.map((j, i) => i === N ? Math.min(dur, segs[M - 1].b + 0.3) : j ? mid(segs, j - 1) : Math.max(0, segs[0].a - 0.15));
+  // reliable = moving this boundary to another pause would make both neighbours fit clearly worse
+  const sure = at.slice(0, N).map((j, i) => {
+    if (!i) return true;
+    const here = best.cost(i - 1, at[i - 1], j) + best.cost(i, j, at[i + 1]);
+    for (let k = at[i - 1] + 1; k < at[i + 1]; k++)
+      if (k !== j && best.cost(i - 1, at[i - 1], k) + best.cost(i, k, at[i + 1]) < here + 1.5) return false;
+    return true;
+  });
+  return {bounds, sure, pauses};
+}
+/* the part of [a, b] that has voice, with a little room so soft first and last sounds are kept */
+function trim(pcm, sr, a, b) {
+  const i = Math.max(0, Math.floor(a * sr)), j = Math.min(pcm.length, Math.ceil(b * sr));
+  const v = voiced(pcm.subarray(i, j), sr, 0.14);
+  if (!v.length) return {a, b};
+  return {a: Math.max(a, a + v[0].a - 0.1), b: Math.min(b, a + v[v.length - 1].b + 0.15)};
+}
+
+/* ---------- speed without changing pitch (WSOLA) ---------- */
+function stretch(x, rate, sr) {
+  if (Math.abs(rate - 1) < 0.01) return x;
+  const H = Math.round(sr * 0.016), W = 2 * H, S = Math.round(sr * 0.01);
+  const win = new Float32Array(W); for (let i = 0; i < W; i++) win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * (i + 0.5) / W);
+  const n = Math.round(x.length / rate), out = new Float32Array(n + W);
+  const at = i => i >= 0 && i < x.length ? x[i] : 0;
+  const match = (p, q, step) => {                                    // how alike the audio at p and q is
+    let xy = 0, xx = 1e-9;
+    for (let k = 0; k < H; k += step) { const u = at(p + k); xy += u * at(q + k); xx += u * u; }
+    return xy / Math.sqrt(xx);
+  };
+  let prev = 0;
+  for (let o = 0; o < n; o += H) {
+    const goal = Math.round(o * rate);
+    let pos = goal;
+    if (o) {
+      const next = prev + H;                                         // what would follow naturally
+      let top = -Infinity;
+      for (let d = -S; d <= S; d += 6) { const m = match(goal + d, next, 6); if (m > top) { top = m; pos = goal + d; } }
+      const c = pos; top = -Infinity;
+      for (let d = -5; d <= 5; d++) { const m = match(c + d, next, 2); if (m > top) { top = m; pos = c + d; } }
+    }
+    for (let k = 0; k < W; k++) out[o + k] += at(pos + k) * (o || k >= H ? win[k] : 1);
+    prev = pos;
+  }
+  return out.subarray(0, n);
+}
+
+/* ---------- title from the ID3v2 tag ---------- */
+function id3Title(bytes) {
+  const d = bytes;
+  if (!(d[0] === 0x49 && d[1] === 0x44 && d[2] === 0x33)) return "";
+  const ver = d[3], short = ver === 2, head = short ? 6 : 10;
+  const end = Math.min(d.length, 10 + ((d[6] << 21) | (d[7] << 14) | (d[8] << 7) | d[9]));
+  for (let p = 10; p + head < end && d[p]; ) {
+    const id = String.fromCharCode(...d.subarray(p, p + (short ? 3 : 4)));
+    const size = short ? (d[p+3] << 16) | (d[p+4] << 8) | d[p+5]
+      : ver === 4 ? (d[p+4] << 21) | (d[p+5] << 14) | (d[p+6] << 7) | d[p+7] : ((d[p+4] << 24) | (d[p+5] << 16) | (d[p+6] << 8) | d[p+7]) >>> 0;
+    if (id === "TT2" || id === "TIT2") {
+      const enc = d[p + head], body = d.subarray(p + head + 1, Math.min(end, p + head + size));
+      const be = enc === 2 || (body[0] === 0xfe && body[1] === 0xff);
+      // tags marked Latin-1 from Japanese software usually hold Shift_JIS
+      const name = enc === 3 ? "utf-8" : enc === 0 ? "shift_jis" : be ? "utf-16be" : "utf-16le";
+      try { return new TextDecoder(name).decode(body).split("\0")[0].replace(/^\ufeff/, "").trim(); } catch (e) { return ""; }
+    }
+    p += head + size;
+  }
+  return "";
+}
+
+const api = {splitText, parseSentences, voiced, fitSentences, trim, stretch, id3Title};
+if (typeof module !== "undefined" && module.exports) module.exports = api; else root.Material = api;
+})(typeof window !== "undefined" ? window : globalThis);
