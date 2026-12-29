@@ -487,6 +487,8 @@ async function playUrl(url, rate, onStart, alive){
   });
 }
 
+/* clips cut from a recording end right after the voice, while Azure's carry silence, so the pause is made up here */
+const betweenSents = () => usingMat() ? 0.65 : 0.3;
 /* plays the model; onSentence(i) fires as each sentence actually starts */
 let playToken = 0;
 async function playModel(onSentence, from = 0, only = false){
@@ -501,7 +503,7 @@ async function playModel(onSentence, from = 0, only = false){
     else if (synth) await speakDevice(text, start);
     else throw new Error("tts");
     if (token !== playToken) return;
-    await wait(300);
+    await wait(betweenSents() * 1000);
   }
 }
 function stopModel(){
@@ -721,7 +723,7 @@ async function buildLoop(){
   const idx = one ? [repIdx] : current.sentences.map((_, i) => i);
   const bufs = [];
   for (const i of idx) bufs.push(await getBuf(await modelClip(i, v, r)));
-  const sr = bufs[0].sampleRate, between = Math.round(0.3 * sr), tail = Math.round(gap * sr);
+  const sr = bufs[0].sampleRate, between = Math.round(betweenSents() * sr), tail = Math.round(gap * sr);
   const total = bufs.reduce((n, b, k) => n + b.length + (k < bufs.length - 1 ? between : tail), 0);
   const out = new Float32Array(total), offsets = [];
   let pos = 0;
@@ -975,11 +977,8 @@ async function submit(take){
     const dur = pcm.length / 16000, sents = take.script.sentences;
     let segs;
     if (!take.file && take.starts.length === sents.length && take.starts.every(x => typeof x === "number")){
-      segs = sents.map((s, i) => {
-        const a = Math.max(0, take.starts[i] - 0.15);
-        const b = Math.min(dur, i < sents.length - 1 ? take.starts[i+1] + 0.7 : dur, a + 29.5);
-        return {text: s.en, ja: s.ja, a, b};
-      });
+      const cuts = Material.splitTake(pcm, 16000, take.starts);
+      segs = sents.map((s, i) => ({text: s.en, ja: s.ja, a: cuts[i].a, b: Math.min(cuts[i].b, cuts[i].a + 29.5), shift: cuts[i].a - take.starts[i]}));
     } else {
       if (dur > 30) throw new Error("long");
       segs = [{text: sents.map(s => s.en).join(" "), ja: "", a: 0, b: dur}];
@@ -993,14 +992,16 @@ async function submit(take){
       Coach.addLevels(clip, res.words);
       prog(0.1 + 0.85 * (i + 0.5) / segs.length, `${i+1}/${segs.length}文目をお手本と比較中…`);
       const j = Coach.judgeSentence(g.text, res, take.rate, await modelRef(take, g.text, i));
-      out.push({en: g.text, ja: g.ja, a: g.a, b: g.b, scores: res.scores, heard: res.display, byModel: j.byModel, tempo: j.tempo,
+      out.push({en: g.text, ja: g.ja, a: g.a, b: g.b, scores: res.scores, heard: res.display, byModel: j.byModel, tempo: j.tempo, lags: j.lags, shift: g.shift,
         tok: j.map.map(w => w ? {acc: w.acc, err: w.err} : {acc: null, err: "Omission"}),
-        findings: j.findings.map(f => ({type: f.type, i: f.i, j: f.j, status: f.status, label: f.label, msg: f.msg, tip: f.tip, ph: f.ph, like: f.like, stop: f.stop,
+        findings: j.findings.map(f => ({type: f.type, i: f.i, j: f.j, status: f.status, label: f.label, msg: f.msg, tip: f.tip, ph: f.ph, like: f.like, stop: f.stop, gone: f.gone,
           metric: typeof f.metric === "number" ? +f.metric.toFixed(2) : null, target: f.target, unit: f.unit, better: f.better}))});
     }
     prog(1, "まとめ中…");
+    const lag = Coach.follow(out);                                 // also explains dropped words, so before anything reads the findings
+    out.forEach(s => { delete s.lags; delete s.shift; });
     const report = {id: take.id + "-" + Date.now(), date: new Date().toLocaleString("ja-JP", {month:"numeric", day:"numeric", hour:"2-digit", minute:"2-digit"}),
-      title: take.script.title, rate: take.rate, sentences: out, total: totalScores(out)};
+      title: take.script.title, rate: take.rate, sentences: out, total: totalScores(out), lag, good: Coach.good(out)};
     if (take.script.mat && !take.file) report.mat = take.script.mat;
     report.progress = trackProgress(report, take.script);
     const often = new Set(report.progress.weak.map(w => w.id));
@@ -1155,6 +1156,9 @@ function progressHTML(p){
 /* the few things worth working on first, then the spots missed again and again */
 function focusHTML(r){
   let h = "";
+  if (r.good && r.good.length) h += `<div class="sub"><b class="okmsg">よかった点</b>　${r.good.map(g => `${g.k + 1}文目 ${esc(g.label)}`).join("、")}は、お手本に近く言えています。</div>`;
+  if (r.lag) h += `<div class="sub"><b>お手本からの遅れ</b>　ふだん約${Math.max(0, r.lag.avg).toFixed(1)}秒。` + (r.lag.worst
+    ? `${r.lag.worst.k + 1}文目の「${esc(r.lag.worst.word)}」のあたりから${r.lag.worst.v.toFixed(1)}秒に広がりました。ここで追いつけなくなったようです。` : "最後まで大きく広がらずについていけています。") + `</div>`;
   if (r.focus) h += `<div class="focus"><h2>今回の重点</h2>` + (r.focus.length ? r.focus.map((f, n) => `<div class="fitem"><div class="fh"><b>${n + 1}</b><span class="ft">${esc(f.title)}</span><span class="chip">${esc(f.kind)}</span></div>
       <div class="fx">${f.key === "pace" ? `語の長さが、お手本の約${f.pace.toFixed(1)}倍です` : f.items.map(i => `${i.k + 1}文目 ${esc(i.label)}${i.again ? ' <span class="chip wk">苦手</span>' : ""}`).join("、") + (f.count > f.items.length ? ` ほか${f.count - f.items.length}か所` : "")}</div>
       <div class="sub">${esc(f.why)}</div><div class="fp">練習：${esc(f.how)}</div></div>`).join("") + `<div class="sub">聞き取りと話す力に効く順に、3つまで選んでいます。まずここだけ直せば十分です。</div>`
@@ -1245,6 +1249,8 @@ function claudePrompt(r){
 ${r.progress && r.progress.attempt > 1 ? `同じ英文の${r.progress.attempt}回目の提出です。何度やっても直らない課題: ${(r.progress.weak && r.progress.weak.length ? r.progress.weak.map(x => `${x.k + 1}文目「${x.label}」(${x.tries})`) : r.progress.still.map(x => `${x.k + 1}文目「${x.label}」(${x.count}回連続)`)).join("、") || "なし"}。直らない課題は特に、これまでと違う角度の練習法を提案してください。
 
 ` : ""}${r.focus && r.focus.length ? `アプリが選んだ重点: ${r.focus.map(f => f.title).join("、")}
+
+` : ""}${r.lag && r.lag.worst ? `お手本からの遅れ: ふだん約${r.lag.avg}秒、${r.lag.worst.k + 1}文目の「${r.lag.worst.word}」から${r.lag.worst.v}秒に拡大
 
 ` : ""}総合 ${r.total.pron} / 正確さ ${r.total.acc} / 流暢さ ${r.total.flu} / 抑揚 ${r.total.pros} / 完全さ ${r.total.comp}（スピード ${r.rate}×）
 

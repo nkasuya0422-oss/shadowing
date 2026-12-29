@@ -1,7 +1,7 @@
 "use strict";
-/* Pure logic for マイ教材 (the learner's own audio + text), no DOM: splitting text into sentences,
-   finding where each sentence is in the audio, changing speed without changing pitch, and reading
-   the title tag. Works in the browser and in Node (for tests). */
+/* Audio and text calculations, no DOM. For マイ教材 (the learner's own audio + text): splitting text into
+   sentences, finding where each sentence is in the audio, changing speed without changing pitch, and
+   reading the title tag. For recordings: cutting a take into sentences. Works in the browser and in Node (for tests). */
 (function (root) {
 
 /* ---------- text → sentences ---------- */
@@ -113,6 +113,37 @@ function trim(pcm, sr, a, b) {
   return {a: Math.max(a, a + v[0].a - 0.1), b: Math.min(b, a + v[v.length - 1].b + 0.15)};
 }
 
+/* ---------- cutting a take into sentences ---------- */
+/* starts[i] = when the model began sentence i. A shadowing learner runs behind by an amount that differs from person
+   to person, so cutting at fixed times loses the last words or lets the next sentence in. Find the learner's usual
+   delay from where pauses end, then cut in the learner's own pauses. Returns [{a, b}]. */
+function splitTake(pcm, sr, starts) {
+  const dur = pcm.length / sr, N = starts.length;
+  const fixed = i => ({a: Math.max(0, starts[i] - 0.15), b: Math.min(dur, i < N - 1 ? starts[i + 1] + 0.7 : dur)});
+  const segs = starts.map((_, i) => fixed(i)), v = voiced(pcm, sr, 0.1);
+  if (N < 2 || v.length < 2) return segs;
+  const on = v.map((s, j) => ({t: s.a, gap: Math.min(j ? s.a - v[j - 1].b : 0.6, 0.6)}));   // where voice comes back after a pause
+  let delay = 0, top = 0;
+  for (let L = 0.05; L <= 2.5; L += 0.05) {
+    let sum = 0;
+    starts.forEach(s => { let m = 0; on.forEach(o => { const d = Math.abs(o.t - s - L); if (d < 0.5) m = Math.max(m, o.gap * (1 - d / 0.5)); }); sum += m; });
+    sum *= 1 - 0.06 * L;                                             // between equally good fits, the shorter delay
+    if (sum > top) { top = sum; delay = L; }
+  }
+  if (top < 0.08 * N) return segs;                                   // no clear pattern (the model may have leaked into the microphone)
+  for (let i = 1; i < N; i++) {
+    let best = null;
+    on.forEach(o => {
+      const d = o.t - starts[i] - delay; if (d < -0.9 || d > 1.3 || o.t < starts[i] - 0.1) return;
+      const c = o.gap - 0.35 * Math.abs(d); if (!best || c > best.c) best = {c, t: o.t, gap: o.gap};
+    });
+    if (!best || best.t <= segs[i - 1].a + 0.3) continue;
+    const cut = best.t - Math.min(0.12, best.gap / 2);
+    segs[i - 1].b = cut; segs[i].a = cut;
+  }
+  return segs;
+}
+
 /* ---------- speed without changing pitch (WSOLA) ---------- */
 function stretch(x, rate, sr) {
   if (Math.abs(rate - 1) < 0.01) return x;
@@ -164,6 +195,6 @@ function id3Title(bytes) {
   return "";
 }
 
-const api = {splitText, parseSentences, voiced, fitSentences, trim, stretch, id3Title};
+const api = {splitText, parseSentences, voiced, fitSentences, trim, splitTake, stretch, id3Title};
 if (typeof module !== "undefined" && module.exports) module.exports = api; else root.Material = api;
 })(typeof window !== "undefined" ? window : globalThis);

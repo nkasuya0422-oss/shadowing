@@ -338,18 +338,20 @@ function judgeSentence(sentence, az, rate, ref) {
   marks.forEach(m => {
     const wa = map[m.i], wb = map[m.j];
     const f = {type: m.type, label: m.label, reading: m.reading, tip: m.tip, i: m.i, j: m.j};
-    for (let k = m.i; k <= m.j; k++) covered.add(k);
+    // a word said very weakly, or merged as in wanna, can look dropped to Azure, so those keep their own message
+    if (/^(weak|reduce|tyou|dyou)$/.test(m.type)) for (let k = m.i; k <= m.j; k++) covered.add(k);
     const refOk = R && said(R.map[m.i]) && said(R.map[m.j]);
     if (m.type === "weak" && refOk && said(wa)) judgeWeak(f, wa, R.map[m.i], R);
     else if (m.type === "weak") {
       f.metric = wa && wa.err !== "Omission" ? wa.dur : null; f.target = +(0.30 * slow).toFixed(2); f.unit = "秒"; f.better = "lower";
-      if (!wa || wa.err === "Omission") { f.status = "warn"; f.msg = "聞き取れませんでした。弱くしすぎて消えたか、言えていません"; }
+      if (!wa || wa.err === "Omission") { f.status = "warn"; f.gone = true; f.msg = "聞き取れませんでした。弱くしすぎて消えたか、言えていません"; }
       else if (wa.dur > 0.30 * slow) { f.status = "ng"; f.msg = `強く・長く言いすぎ（${wa.dur.toFixed(2)}秒）。もっと短く、軽く`; }
       else { f.status = "ok"; f.msg = `ちょうどいい短さ（${wa.dur.toFixed(2)}秒）`; }
     } else if (m.type === "elide" || m.type === "stopt") {
       f.status = "info"; f.msg = "ここは音を消してOKなところ";
     } else if (!wa || !wb || wa.err === "Omission" || wb.err === "Omission") {
-      f.status = "warn"; f.msg = "どちらかの語が聞き取れず、判定できませんでした";
+      const merged = /^(reduce|tyou|dyou)$/.test(m.type);
+      f.status = merged ? "warn" : "info"; f.msg = merged ? "どちらかの語が聞き取れず、判定できませんでした" : "語が抜けているので、つながりは判定していません";
     } else if (refOk) {
       judgeJoin(f, m, map, R);
     } else {
@@ -401,7 +403,57 @@ function judgeSentence(sentence, az, rate, ref) {
 
   const order = {ng:0, warn:1, ok:2, info:3};
   findings.sort((a, b) => order[a.status] - order[b.status] || a.i - b.i);
-  return {toks, marks, map, findings, scores: az.scores, byModel: !!R, tempo: R ? +R.tempo.toFixed(2) : null};
+  // how far each word is behind the model, on each one's own clock; follow() lines the clocks up
+  const lags = R ? toks.map((t, i) => said(map[i]) && said(R.map[i]) ? +(map[i].off - R.map[i].off).toFixed(2) : null) : null;
+  return {toks, marks, map, findings, scores: az.scores, byModel: !!R, tempo: R ? +R.tempo.toFixed(2) : null, lags};
+}
+
+/* ---------- keeping up with the model ---------- */
+/* sentences: [{en, lags, shift, findings}], shift = seconds to add to lags (start of the learner's clip minus start of the
+   model's). Where shadowing breaks down shows what was not heard, so each dropped word gets a likely cause.
+   Returns {avg, worst} in seconds; avg includes the delay of the earphones, so only changes in it are meaningful. */
+function follow(sentences) {
+  const L = sentences.map(s => s.lags && typeof s.shift === "number" ? s.lags.map(v => v == null ? null : v + s.shift) : []);
+  const all = L.flat().filter(v => v != null);
+  if (all.length < 6) return null;
+  const avg = median(all);
+  let worst = null;
+  L.forEach((a, k) => {
+    const known = a.map((v, i) => ({v, i})).filter(x => x.v != null);
+    for (let n = 0; n + 1 < known.length; n++) {
+      const v = Math.min(known[n].v, known[n+1].v);                 // two words in a row, so one mismeasured word does not count
+      if (v < avg + 0.5 || (worst && v <= worst.v)) continue;
+      let m = n; while (m > 0 && known[m-1].v > avg + 0.25) m--;
+      worst = {k, i: known[m].i, v: +v.toFixed(1), word: tokenize(sentences[k].en)[known[m].i].n};
+    }
+  });
+  sentences.forEach((s, k) => s.findings.filter(f => f.type === "omit" || f.gone).forEach(f => {
+    if (!L[k].length) return;
+    let prev = null; for (let i = f.i - 1; i >= 0 && prev == null; i--) prev = L[k][i];
+    if (prev == null && k) prev = L[k-1].filter(v => v != null).pop();
+    if (prev != null && prev >= avg + 0.4) {
+      f.cause = "late"; f.msg = `${f.gone ? "聞き取れませんでした" : "抜けています"}。直前で遅れが${prev.toFixed(1)}秒に広がっていて、追いつけなくなったようです`;
+      f.tip = "スピードを0.1×下げて、その文だけをくり返す。遅れずに言えたら元の速さへ";
+    } else if (f.gone) {
+      f.cause = "weak"; f.tip = "お手本のこの文だけを聞いて、この語がどんな音になっているか探す。聞こえたら、消さずに小さく言う";
+    } else if (WEAK[f.label]) {
+      f.cause = "weak"; f.msg = "抜けています。弱く短く読まれる語なので、聞こえていない可能性があります";
+      f.tip = "お手本のこの文だけを聞いて、この語がどんな音になっているか探す";
+    } else {
+      f.cause = "heard"; f.msg = "抜けています。遅れてはいないので、聞き取れなかったか、言い慣れていない語のようです";
+      f.tip = "意味と発音を確かめてから、英文を隠してその文をもう一度聞く";
+    }
+  }));
+  return {avg: +avg.toFixed(1), worst};
+}
+/* up to 3 sound changes done as well as the model, the harder kinds first, one per sentence where possible */
+function good(sentences) {
+  const RANK = {reduce: 4, tyou: 3, dyou: 3, flap: 3, hdrop: 3, link: 2, double: 2, weak: 1}, all = [];
+  sentences.forEach((s, k) => s.byModel && s.findings.forEach(f => { if (f.status === "ok" && RANK[f.type]) all.push({k, i: f.i, j: f.j, label: f.label, type: f.type, r: RANK[f.type]}); }));
+  all.sort((a, b) => b.r - a.r || a.k - b.k);
+  const out = [];
+  for (const fresh of [true, false]) all.forEach(x => { if (out.length < 3 && !out.includes(x) && !(fresh && out.some(o => o.k === x.k || o.label === x.label))) out.push(x); });
+  return out.map(({k, label, type}) => ({k, label, type}));
 }
 
 /* ---------- what to work on first ---------- */
@@ -434,16 +486,18 @@ function focus(sentences, often) {
     if (f.status !== "ng" && f.status !== "warn") return;
     const key = focusKey(f), g = by[key] || (by[key] = {key, sum: 0, items: []}), again = !!(often && often(k, f));
     g.sum += (f.status === "ng" ? 2 : 1) * (again ? 1.5 : 1);
-    g.items.push({k, label: f.label, again, ng: f.status === "ng"});
+    g.items.push({k, label: f.label, again, ng: f.status === "ng", cause: f.cause});
   }));
   const pace = median(sentences.map(s => s.tempo).filter(t => typeof t === "number"));
   if (pace >= 1.25) by.pace = {key: "pace", sum: pace >= 1.5 ? 4 : 2, items: [], pace};
   return Object.values(by).map(g => Object.assign(g, {score: FOCUS[g.key].w * Math.sqrt(g.sum)})).filter(g => g.score > 3)
     .sort((a, b) => b.score - a.score).slice(0, 3)
-    .map(g => ({key: g.key, title: FOCUS[g.key].title, kind: FOCUS[g.key].kind, why: FOCUS[g.key].why, how: FOCUS[g.key].how, count: g.items.length, pace: g.pace,
+    .map(g => ({key: g.key, title: FOCUS[g.key].title, kind: FOCUS[g.key].kind, why: FOCUS[g.key].why,
+      how: g.key === "omit" && g.items.filter(x => x.cause === "late").length * 2 > g.items.length      // mostly a matter of speed, not of hearing
+        ? "遅れて追いつけなくなった所が中心です。スピードを0.1×下げて、遅れずに言えるようにしてから戻す" : FOCUS[g.key].how, count: g.items.length, pace: g.pace,
       items: g.items.sort((a, b) => b.again - a.again || b.ng - a.ng).slice(0, 4).map(({k, label, again}) => ({k, label, again}))}));
 }
 
-const api = {focus, norm, tokenize, annotate, parseAzure, align, judgeSentence, phTip, WEAK, addLevels, compactRef};
+const api = {focus, follow, good, norm, tokenize, annotate, parseAzure, align, judgeSentence, phTip, WEAK, addLevels, compactRef};
 if (typeof module !== "undefined" && module.exports) module.exports = api; else root.Coach = api;
 })(typeof window !== "undefined" ? window : globalThis);
