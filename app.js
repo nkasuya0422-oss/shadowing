@@ -122,7 +122,7 @@ function setScript(s){
 }
 function render(){
   $("curTitle").textContent = current.title;
-  syncVoiceField(); renderMats();
+  syncVoiceField(); renderMats(); renderDaily(); renderRound();
   if (typeof renderIssues === "function") try { renderIssues(); } catch(e){}
   const box = $("script"); box.innerHTML = "";
   current.sentences.forEach((s, i) => {
@@ -148,7 +148,7 @@ function render(){
     b.innerHTML = "<span></span><span class='chip'></span>";
     b.children[0].textContent = `${e.title}（${e.sentences.length}文）`;
     b.children[1].textContent = e.level;
-    b.addEventListener("click", () => { setScript(e); showTab("practice"); });
+    b.addEventListener("click", () => choose(e));
     ex.appendChild(b);
   });
 }
@@ -168,8 +168,7 @@ $("ownBtn").addEventListener("click", () => {
   const raw = $("own").value.trim(); if (!raw) return;
   const sentences = Material.parseSentences(raw);
   if (!sentences.length) return;
-  setScript({title: sentences[0].en.split(/\s+/).slice(0,4).join(" ") + "…", level:"", sentences});
-  showTab("practice");
+  choose({title: sentences[0].en.split(/\s+/).slice(0,4).join(" ") + "…", level:"", sentences});
 });
 $("promptBtn").addEventListener("click", async () => {
   try { await navigator.clipboard.writeText(CLAUDE_PROMPT); $("promptMsg").textContent = "コピーしました。Claudeのチャットに貼って、返ってきた文をここに貼り付けてください。"; }
@@ -265,8 +264,8 @@ function renderMats(){
     d.children[0].classList.toggle("on", current.mat === m.id);
     const check = m.bounds ? m.sure.filter(x => !x).length : 0;
     d.querySelector(".t").textContent = m.title;
-    d.querySelector(".sub").textContent = m.bounds ? `${m.sentences.length}文・${mmss(m.dur)}${check ? `・区切りの確認 ${check}か所` : ""}` : `${mmss(m.dur)}・英文を入れると使えます`;
-    d.children[0].addEventListener("click", () => { if (!m.bounds){ openMat(m.id); return; } clearModelFile(); setScript(matScript(m)); showTab("practice"); });
+    d.querySelector(".sub").textContent = m.bounds ? `${roundTag(matScript(m))}${m.sentences.length}文・${mmss(m.dur)}${check ? `・区切りの確認 ${check}か所` : ""}` : `${mmss(m.dur)}・英文を入れると使えます`;
+    d.children[0].addEventListener("click", () => { if (!m.bounds){ openMat(m.id); return; } clearModelFile(); choose(matScript(m)); });
     d.children[1].addEventListener("click", () => openMat(m.id));
     box.appendChild(d);
   });
@@ -333,7 +332,7 @@ $("matSave").addEventListener("click", async () => {
   $("matSave").disabled = false;
 });
 $("matClose").addEventListener("click", () => { if (!leaveEdit()) return; closeMat(); $("matCard").scrollIntoView({behavior: "smooth", block: "start"}); });
-$("matUse").addEventListener("click", () => { const m = matOf(editId); if (!m || !m.bounds || !leaveEdit()) return; closeMat(); clearModelFile(); setScript(matScript(m)); showTab("practice"); });
+$("matUse").addEventListener("click", () => { const m = matOf(editId); if (!m || !m.bounds || !leaveEdit()) return; closeMat(); clearModelFile(); choose(matScript(m)); });
 $("matDelete").addEventListener("click", async () => {
   const m = matOf(editId); if (!m || !confirm(`「${m.title}」を削除します。音声・英文・区切りがこのiPhoneから消えます。`)) return;
   try { await matTx(true, (meta, audio) => { meta.delete(m.id); audio.delete(m.id); }); } catch(e){ editMsg("削除できませんでした。", true); return; }
@@ -595,6 +594,7 @@ async function finishSession(){
   releaseMic(); setAudioSession("auto");
   session = null; setRecUI(false);
   if (!s.chunks.length){ toast("録音できませんでした。マイクの許可を確認してください。"); return; }
+  if (s.starts.length === s.script.sentences.length) practised(s.script);       // recorded to the last sentence
   const blob = new Blob(s.chunks, {type: s.chunks[0].type || "audio/mp4"});
   const url = URL.createObjectURL(await listenable(blob));
   takes.unshift({id: Date.now(), blob, url, starts: s.starts, end: s.end, script: s.script, rate: s.rate, file: s.file, modelUrl: s.modelUrl, voice: s.voice,
@@ -697,7 +697,9 @@ function onSentenceTap(i){
   }
   restartRepeat();
 }
-let repRun = 0;
+let repRun = 0, repFrom = 0;
+/* a day of practice = the whole text once, or one sentence ten times; dated by when it was started, so a loop left on overnight is one day */
+const countLoop = () => { repLoops++; if (!oneScope() || repLoops === 10) practised(current, repFrom); };
 /* Background playback: with an Azure voice (or an audio file) the whole loop is rendered into one
    WAV and played by a looping <audio> element, which iOS keeps playing with the screen locked or
    the app in the background, with lock-screen controls via Media Session. The device's built-in
@@ -749,7 +751,7 @@ function setMediaSession(){
 repAudio.addEventListener("timeupdate", () => {
   if (!repeating || repAudio.src === SIL16) return;
   const t = repAudio.currentTime;
-  if (t + 0.5 < repLastT){ repLoops++; }
+  if (t + 0.5 < repLastT) countLoop();
   repLastT = t;
   $("status").textContent = `${repLoops + 1}回目`;
   if (repOffsets && !document.hidden){
@@ -762,7 +764,7 @@ repAudio.addEventListener("pause", () => { if (repeating && repAudio.src !== SIL
 
 async function startRepeat(){
   const run = ++repRun;
-  repeating = true; repLoops = 0; repLastT = 0;
+  repeating = true; repLoops = 0; repLastT = 0; repFrom = Date.now();
   $("recBtn").classList.add("on"); $("recLabel").textContent = "停止";
   $("ownBtn").disabled = true; syncSentBtns();
   try { $("status").textContent = "準備中"; await prepareModel(oneScope() ? [current.sentences[repIdx]] : undefined); }
@@ -800,7 +802,7 @@ async function startRepeat(){
     catch(e){ if (run === repRun){ stopRepeat(); alertInline("お手本を再生できませんでした。音量を確認して、もう一度押してください。"); } return; }
     if (!repeating || run !== repRun) return;
     mark(one ? repIdx : -1);
-    repLoops++; from = 0;
+    countLoop(); from = 0;
     await wait(Number($("repGap").value) || 1500);
   }
 }
@@ -1006,9 +1008,12 @@ async function submit(take){
     report.progress = trackProgress(report, take.script);
     const often = new Set(report.progress.weak.map(w => w.id));
     report.focus = Coach.focus(out, (k, f) => often.has(issueId(k, f)));
+    const rd = scored(take.script, report.total.pron, take.id);
+    report.round = {key: roundKey(take.script), day: rd.days.length, cleared: rd.cleared};
     takeAudio.set(report.id, take.url);
     const hist = store.get("reports", []); hist.unshift(report);
     while (hist.length && !store.set("reports", hist.slice(0, 30))) hist.pop();
+    $("progressCard").hidden = true;                               // before scrolling to the report, or it lands too far down
     renderReport(report); renderHist(); renderIssues();
   } catch(e){
     const m = String(e && e.message || e);
@@ -1181,9 +1186,11 @@ function renderReport(r){
   const ng = r.sentences.reduce((n, s) => n + s.findings.filter(f => f.status === "ng").length, 0);
   card.insertAdjacentHTML("beforeend", `<div class="hd row" style="justify-content:space-between"><h2>${esc(r.title)}</h2><span class="sub">${esc(r.date)}・${r.rate.toFixed(2)}×</span></div>
     <div class="tiles">${tile(t.pron,"総合",true)}${tile(t.acc,"正確さ")}${tile(t.flu,"流暢さ")}${tile(t.pros,"抑揚")}${tile(t.comp,"完全さ")}</div>
+    <div class="round" id="reportRound" hidden></div>
     <div class="sub">直したいところ ${ng}か所。赤い ‿ はつながっていない所、色の付いた語は発音が崩れた語です。</div>
     <div class="sub">${basis(r)}</div>
     <label class="toggle"><input type="checkbox" id="showAll"> できている所も表示</label>${focusHTML(r)}${progressHTML(r.progress)}`);
+  if (r.round) renderReportRound(r);
   const audioUrl = takeAudio.get(r.id);
   let player = null;
   if (audioUrl){ player = new Audio(audioUrl); }
@@ -1288,27 +1295,122 @@ $("azSave").addEventListener("click", async () => {
 });
 
 /* ---------- daily materials (daily.json is updated every morning by a scheduled Claude task) ---------- */
-const todayJST = () => new Date().toLocaleDateString("sv-SE", {timeZone: "Asia/Tokyo"});
+let dailyList = [];
+const asScript = e => ({title: `${e.date.slice(5).replace("-", "/")} ${e.title}`, level: "毎日", sentences: e.sentences.map(x => ({en: String(x.en), ja: String(x.ja || "")}))});
 async function loadDaily(){
   let data;
   try { const r = await fetch("daily.json?t=" + Date.now(), {cache: "no-store"}); if (!r.ok) return; data = await r.json(); } catch(e){ return; }
-  const list = (data && data.entries || []).filter(e => e && e.date && Array.isArray(e.sentences) && e.sentences.length).slice(0, 14);
-  if (!list.length) return;
-  const today = todayJST(), box = $("daily"); box.innerHTML = ""; $("dailyCard").hidden = false;
-  const asScript = e => ({title: `${e.date.slice(5).replace("-", "/")} ${e.title}`, level: "毎日", sentences: e.sentences.map(x => ({en: String(x.en), ja: String(x.ja || "")}))});
-  list.forEach(e => {
+  dailyList = (data && data.entries || []).filter(e => e && e.date && Array.isArray(e.sentences) && e.sentences.length).slice(0, 14);
+  renderDaily();
+}
+function renderDaily(){
+  const today = todayJST(), box = $("daily"); box.innerHTML = ""; $("dailyCard").hidden = !dailyList.length;
+  dailyList.forEach(e => {
     const b = document.createElement("button");
     b.className = "ex" + (asScript(e).title === current.title ? " on" : "");
     b.innerHTML = "<span><span class='t'></span><div class='sub'></div></span><span class='chip'></span>";
     b.querySelector(".t").textContent = e.title;
-    b.querySelector(".sub").textContent = e.focus || "";
+    b.querySelector(".sub").textContent = roundTag(asScript(e)) + (e.focus || "");
     b.querySelector(".chip").textContent = e.date === today ? "本日" : e.date.slice(5).replace("-", "/");
-    b.addEventListener("click", () => { setScript(asScript(e)); showTab("practice"); });
+    b.addEventListener("click", () => choose(asScript(e)));
     box.appendChild(b);
   });
-  const t = list.find(e => e.date === today);
-  if (t && store.get("dailySeen", "") !== today && !session){ store.set("dailySeen", today); setScript(asScript(t)); }
 }
 
-render(); applyView(); loadVoices(); renderHist(); setMode(mode); matsReady.then(renderMats); loadDaily();
+/* ---------- 教材の進め方: the same material on 4 days, or until 総合 reaches 95, then the next one ---------- */
+const ROUND_DAYS = 4, CLEAR_SCORE = 95;
+const dayJST = ms => new Date(ms).toLocaleDateString("sv-SE", {timeZone: "Asia/Tokyo"}), todayJST = () => dayJST(Date.now());
+const roundKey = sc => sc.mat ? "m:" + sc.mat : scriptKey(sc);
+/* {days: dates practised, best: best 総合, cleared: reached 95, done: finished at least once} */
+const roundOf = sc => Object.assign({days: [], best: null, cleared: false, done: false}, store.get("rounds", {})[roundKey(sc)]);
+const roundOver = r => r.cleared || r.days.length >= ROUND_DAYS;
+function saveRound(sc, r){
+  const all = store.get("rounds", {}), key = roundKey(sc);
+  if (roundOver(r)) r.done = true;
+  delete all[key]; all[key] = r;                                  // most recent last
+  Object.keys(all).slice(0, -200).forEach(k => delete all[k]);
+  store.set("rounds", all);
+}
+function practised(sc, ms = Date.now()){
+  const r = roundOf(sc), day = dayJST(ms);
+  if (r.days.includes(day)) return;
+  r.days.push(day); saveRound(sc, r); renderRound(); renderMats(); renderDaily();
+}
+function scored(sc, total, ms){
+  practised(sc, ms);
+  const r = roundOf(sc);
+  if (typeof total === "number"){ r.best = Math.max(r.best || 0, total); if (total >= CLEAR_SCORE) r.cleared = true; }
+  saveRound(sc, r); renderRound(); renderMats(); renderDaily();
+  return r;
+}
+/* chosen by hand: a finished material starts another round, and stays marked as done */
+function choose(sc){
+  if (!session && roundKey(sc) !== roundKey(current)){
+    const r = roundOf(sc); movedMsg = "";
+    if (roundOver(r)) saveRound(sc, {days: [], best: null, cleared: false, done: true});
+  }
+  setScript(sc); showTab("practice");
+}
+/* マイ教材 go on in title order; otherwise, or when those run out, the newest daily text not done yet */
+function nextMaterial(){
+  const all = store.get("rounds", {}), left = sc => roundKey(sc) !== roundKey(current) && !(all[roundKey(sc)] || {}).done;
+  if (current.mat){
+    const at = mats.findIndex(m => m.id === current.mat), m = mats.slice(at + 1).concat(mats.slice(0, Math.max(at, 0))).find(x => x.bounds && left(matScript(x)));
+    if (m) return matScript(m);
+  }
+  return dailyList.map(asScript).find(left) || null;
+}
+function goNext(){
+  const n = nextMaterial(); if (!n || session) return false;
+  movedMsg = ""; clearModelFile(); setScript(n); return true;
+}
+let movedMsg = "";
+const roundTag = sc => { const r = roundOf(sc); return r.cleared ? "クリア・" : roundOver(r) ? "練習済み・" : r.days.length ? `${r.days.length}/${ROUND_DAYS}日・` : r.done ? "練習済み・" : ""; };
+/* the button to the next material, plus what is missing if the next マイ教材 has no text yet */
+function addNext(box){
+  const n = nextMaterial(), key = roundKey(current), at = mats.findIndex(m => m.id === current.mat), after = at >= 0 ? mats[at + 1] : null;
+  if (after && !after.bounds) box.insertAdjacentHTML("beforeend", `<div class="sub">「${esc(after.title)}」は、教材タブで英文を入れると選べます。</div>`);
+  if (!n){ box.insertAdjacentHTML("beforeend", `<div class="sub">ほかに終わっていない教材がありません。教材タブから選んでください。</div>`); return; }
+  const b = document.createElement("button"); b.className = "btn"; b.textContent = "次の教材へ：" + n.title;
+  b.addEventListener("click", () => { if (roundKey(current) === key) goNext(); showTab("practice"); window.scrollTo(0, 0); });
+  box.appendChild(b);
+}
+function renderRound(){
+  const box = $("round"), r = roundOf(current), n = r.days.length, today = r.days.includes(todayJST());
+  const best = r.best == null ? "" : `・最高 ${r.best}点`;
+  const text = r.cleared ? `クリア！総合${r.best}点を取りました。`
+    : n >= ROUND_DAYS ? `${n}日練習しました${best}。${today ? "次に開く日から、" : ""}次の教材に進みます。`
+    : `${n + (today ? 0 : 1)}日目${today ? "・今日は練習済み" : ""}${best}<div class="sub">${ROUND_DAYS}日くり返します。総合${CLEAR_SCORE}点以上なら、その時点で次の教材へ。</div>`;
+  box.innerHTML = (movedMsg ? `<div class="sub">${esc(movedMsg)}</div>` : "") + `<div><span class="dots" aria-hidden="true">${"●".repeat(Math.min(n, ROUND_DAYS))}${"○".repeat(Math.max(0, ROUND_DAYS - n))}</span> ${text}</div>`;
+  if (roundOver(r)) addNext(box);
+}
+function renderReportRound(r){
+  const box = $("reportRound"), live = r.round.key === roundKey(current) && (store.get("reports", [])[0] || {}).id === r.id, t = r.total.pron;
+  if (!live && !r.round.cleared) return;
+  box.hidden = false;
+  box.innerHTML = `<div>${r.round.cleared ? (t >= CLEAR_SCORE ? `クリア！総合${CLEAR_SCORE}点以上です。` : "この教材はクリア済みです。")
+    : `${r.round.day}日目（全${ROUND_DAYS}日）${t == null ? "" : `・総合${CLEAR_SCORE}点まであと${CLEAR_SCORE - t}点`}` + (r.round.day >= ROUND_DAYS ? "。次に開く日から、次の教材に進みます。" : "")}</div>`;
+  if (live && (r.round.cleared || r.round.day >= ROUND_DAYS)) addNext(box);
+}
+/* reports saved before days were counted: take the days and scores from them once */
+function importRounds(){
+  if (store.get("rounds", null)) return;
+  store.set("rounds", {});
+  store.get("reports", []).slice().reverse().forEach(r => { const ms = Number(String(r.id).split("-")[0]); if (ms > 1e12 && r.sentences && r.total) scored({mat: r.mat, sentences: r.sentences}, r.total.pron, ms); });
+}
+/* on opening, and when the app comes back on another day: move on if the current material is finished.
+   A daily text or sample not started yet gives way to today's text, once a day. */
+let openedOn = "";
+async function openDay(){
+  await Promise.all([matsReady.then(renderMats), loadDaily()]);
+  renderRound();                                                   // the next material is known only now
+  if (session || repeating || busy) return;
+  const today = openedOn = todayJST(), r = roundOf(current), t = dailyList.find(e => e.date === today), was = current.title;
+  if (r.cleared || (roundOver(r) && !r.days.includes(today))){
+    if (goNext()){ store.set("dailySeen", today); movedMsg = `「${was}」は${r.cleared ? `総合${CLEAR_SCORE}点以上でクリアした` : `${ROUND_DAYS}日練習した`}ので、次の教材に進みました。`; renderRound(); }
+  } else if (t && !current.mat && !r.days.length && store.get("dailySeen", "") !== today){ store.set("dailySeen", today); setScript(asScript(t)); }
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden && openedOn && openedOn !== todayJST()) openDay(); });
+
+importRounds(); render(); applyView(); loadVoices(); renderHist(); setMode(mode); openDay();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js", {updateViaCache: "none"}).catch(() => {});
