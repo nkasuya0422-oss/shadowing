@@ -65,6 +65,50 @@ const REDUCTIONS = [
   [["would","have"], "would've", "ウダヴ"], [["must","have"], "must've", "マスタヴ"], [["a","little"], "a liddle", "アリル"], [["out","here"], "out‿here", "アウリア"]
 ];
 
+/* "going to" is gonna, and "have got to" is gotta, only before a verb: "going to eat", not "going to Kyoto" or
+   "got to the station". Verbs are listed because a missed gonna does no harm, while a false one teaches a mistake. */
+const VERBS = new Set(`accept achieve act add admit adopt affect afford agree aim allow announce answer apologize appear apply appreciate
+  approach argue arrange arrive ask assume attack attend avoid bake be beat become beg begin believe bet blame blow book borrow bother break
+  bring build burn buy calculate call calm cancel care carry catch cause celebrate change charge chat check cheer choose clean clear climb
+  close collect come compare complain complete concentrate confirm connect consider contact continue contribute control convince cook cost
+  count cover crash create cross cry cut dance deal decide decorate defend delay deliver demand deny depend describe deserve design destroy
+  develop die dig disappear disappoint discover discuss divide do double doubt drag draw dream dress drink drive drop earn eat edit
+  email embarrass encourage end enjoy enter escape examine exist expand expect experience explain explore express face fail fall feed feel
+  fight figure file fill find finish fire fit fix fly focus fold follow force forget forgive form freeze gain gather get give go grab graduate
+  grow guess guide handle hang happen hate have head heal hear help hide hike hire hit hold hope host hurry hurt ignore imagine improve include
+  increase inform introduce invest invite involve join judge jump keep kick kill kiss knock know land last laugh launch lead learn leave lend
+  let lie lift like limit listen live lock look lose love lower make manage mark marry match matter mean measure meet mention mess mind miss mix
+  move need notice obtain occur offer open operate order organize own pack paint park participate pass pay perform persuade pick play please
+  point post pour practice pray predict prefer prep prepare present press pretend prevent print produce promise propose protect prove provide
+  publish pull purchase push put quit rain raise reach react read realize rebuild receive recognize recommend record recover reduce refuse
+  regret relax release rely remain remember remind remove rent repair repeat replace reply report represent request require research reserve
+  resign respect respond rest result retire return reveal review ride ring rise risk roll ruin run rush save say schedule scream search see
+  seem select sell send separate serve set settle shake share shine shoot shop shout show shut sign sing sit skip slip slow smell smile smoke
+  snow solve sort sound speak spend split spread stand start stay steal stick stop stress stretch struggle study submit succeed suffer suggest
+  suit supply support suppose surprise survive swim switch take talk taste teach tear tell test thank think throw tidy tie touch train transfer
+  translate travel treat trust try turn type understand update upgrade use vary visit vote wait wake walk want warm warn wash watch water wear
+  win wish wonder worry wrap write yell`.split(/\s+/));
+/* these are just as often nouns ("going to work" = commuting), so they need a word that shows they are verbs */
+const VERB_IF = {
+  work: /^(on|with|out|for|as|from|through|towards?|around|hard|harder|backwards?|together|remotely|overtime|well|fine|less|more|longer|it|things|something)$/,
+  sleep: /^(in|on|over|well|better|less|more|longer|for|like|all|through|here|there)$/,
+  practice: /^(a|the|my|your|his|her|our|their|it|this|that|these|some|more|\w+ing)$/,
+  waste: /^(a|the|my|your|our|any|another|more|time|money|food|energy|it|this|that)$/,
+  plan: /^(a|an|the|my|your|our|it|this|that|some|something|for|on|to|ahead|out)$/
+};
+const ADVERB = /^(not|never|always|just|also|still|even|soon|\w+ly)$/;
+function verbAt(toks, i) {
+  while (toks[i] && !toks[i-1].pause && ADVERB.test(toks[i].n) && toks[i+1]) i++;
+  const t = toks[i];
+  if (!t || toks[i-1].pause || /^[^A-Za-z]*[A-Z]/.test(t.raw)) return false;      // end of the phrase, or a name
+  if (VERB_IF[t.n]) return !t.pause && !!toks[i+1] && VERB_IF[t.n].test(toks[i+1].n);
+  return VERBS.has(t.n) || /.{3}(ize|ify)$/.test(t.n);
+}
+function haveBefore(toks, i) {
+  while (i > 0 && ADVERB.test(toks[i].n)) i--;
+  return i >= 0 && !toks[i].pause && /^(have|has)$|'(ve|s)$/.test(toks[i].n);
+}
+
 /* returns an array of marks: {type, i, j, label, reading, tip} — i..j are token indexes */
 function annotate(toks) {
   const marks = [], used = new Set();
@@ -72,7 +116,8 @@ function annotate(toks) {
     if (used.has(i)) continue;
     for (const [seq, spelled, reading] of REDUCTIONS) {
       if (seq.every((w, k) => toks[i+k] && toks[i+k].n === w) && !seq.slice(0, -1).some((_, k) => toks[i+k].pause)) {
-        if (spelled === "gonna" && toks[i+2] && !/^[a-z]+$/.test(toks[i+2].n)) continue;
+        if (/^(gonna|gotta)$/.test(spelled) && !verbAt(toks, i+2)) continue;
+        if (spelled === "gotta" && !haveBefore(toks, i-1)) continue;                 // "I got to meet her" = had the chance
         const j = i + seq.length - 1;
         marks.push({type:"reduce", i, j, label:`${seq.join(" ")} → ${spelled}`, reading,
           tip:`2語をまとめて「${reading}」のように短く言う`});

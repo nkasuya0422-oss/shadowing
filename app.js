@@ -1055,6 +1055,10 @@ function advice(issue){
 }
 const fmtMetric = (v, unit) => v == null ? "–" : unit === "点" ? `${Math.round(v)}点` : `${v.toFixed(2)}秒`;
 
+/* sound-change issues saved under rules that have since been corrected no longer exist in the sentence */
+const goneIssue = (is, sents) => !/^(pron|omit|insert|tone)$/.test(is.type) &&
+  !(sents[is.k] && Coach.annotate(Coach.tokenize(sents[is.k].en)).some(m => m.type === is.type && m.label === is.label));
+
 function trackProgress(report, script){
   const all = store.get("tracker", {}), key = scriptKey(script);
   const t = all[key] || {title: script.title, attempts: 0, issues: {}};
@@ -1064,6 +1068,7 @@ function trackProgress(report, script){
   const out = {attempt: t.attempts, fixed: [], still: [], fresh: []};
   Object.entries(t.issues).forEach(([id, is]) => {
     if (is.resolved) return;
+    if (goneIssue(is, report.sentences)){ is.resolved = true; return; }
     const c = cur[id];
     let st = "ok", metric = null;
     if (c){ st = c.status; metric = c.metric; is.target = c.target; is.unit = c.unit; }
@@ -1103,7 +1108,7 @@ function renderIssues(){
   let card = $("issuesCard");
   if (!card){ card = document.createElement("div"); card.id = "issuesCard"; card.className = "card"; $("p-practice").insertBefore(card, $("p-practice").children[1]); }
   const t = store.get("tracker", {})[scriptKey(current)];
-  const open = t ? Object.values(t.issues).filter(i => !i.resolved) : [];
+  const open = t ? Object.values(t.issues).filter(i => !i.resolved && !goneIssue(i, current.sentences)) : [];
   if (!open.length){ card.hidden = true; return; }
   card.hidden = false;
   open.sort((a, b) => b.streak - a.streak || a.k - b.k);
