@@ -1345,12 +1345,17 @@ function renderDaily(){
   });
 }
 
-/* ---------- 教材の進め方: the same material on 4 days, or until 総合 reaches 95, then the next one ---------- */
-const ROUND_DAYS = 4, CLEAR_SCORE = 95;
+/* ---------- 教材の進め方: the same material on 4 days, or until 総合 reaches 90, then the next one ---------- */
+const ROUND_DAYS = 4, CLEAR_SCORE = 90;
 const dayJST = ms => new Date(ms).toLocaleDateString("sv-SE", {timeZone: "Asia/Tokyo"}), todayJST = () => dayJST(Date.now());
 const roundKey = sc => sc.mat ? "m:" + sc.mat : scriptKey(sc);
-/* {days: dates practised, best: best 総合, cleared: reached 95, done: finished at least once} */
-const roundOf = sc => Object.assign({days: [], best: null, cleared: false, done: false}, store.get("rounds", {})[roundKey(sc)]);
+/* {days: dates practised, best: best 総合, cleared: reached CLEAR_SCORE, done: finished at least once}. Read against the
+   current CLEAR_SCORE, so scores from before it was lowered count too. */
+const roundOf = sc => {
+  const r = Object.assign({days: [], best: null, cleared: false, done: false}, store.get("rounds", {})[roundKey(sc)]);
+  r.cleared = r.cleared || (r.best != null && r.best >= CLEAR_SCORE); r.done = r.done || roundOver(r);
+  return r;
+};
 const roundOver = r => r.cleared || r.days.length >= ROUND_DAYS;
 function saveRound(sc, r){
   const all = store.get("rounds", {}), key = roundKey(sc);
@@ -1381,7 +1386,7 @@ function choose(sc){
 }
 /* マイ教材 go on in title order; otherwise, or when those run out, the newest daily text not done yet */
 function nextMaterial(){
-  const all = store.get("rounds", {}), left = sc => roundKey(sc) !== roundKey(current) && !(all[roundKey(sc)] || {}).done;
+  const left = sc => roundKey(sc) !== roundKey(current) && !roundOf(sc).done;
   if (current.mat){
     const at = mats.findIndex(m => m.id === current.mat), m = mats.slice(at + 1).concat(mats.slice(0, Math.max(at, 0))).find(x => x.bounds && left(matScript(x)));
     if (m) return matScript(m);
@@ -1413,12 +1418,12 @@ function renderRound(){
   if (roundOver(r)) addNext(box);
 }
 function renderReportRound(r){
-  const box = $("reportRound"), live = r.round.key === roundKey(current) && (store.get("reports", [])[0] || {}).id === r.id, t = r.total.pron;
-  if (!live && !r.round.cleared) return;
+  const box = $("reportRound"), live = r.round.key === roundKey(current) && (store.get("reports", [])[0] || {}).id === r.id, t = r.total.pron, cleared = r.round.cleared || (t != null && t >= CLEAR_SCORE);
+  if (!live && !cleared) return;
   box.hidden = false;
-  box.innerHTML = `<div>${r.round.cleared ? (t >= CLEAR_SCORE ? `クリア！総合${CLEAR_SCORE}点以上です。` : "この教材はクリア済みです。")
+  box.innerHTML = `<div>${cleared ? (t >= CLEAR_SCORE ? `クリア！総合${CLEAR_SCORE}点以上です。` : "この教材はクリア済みです。")
     : `${r.round.day}日目（全${ROUND_DAYS}日）${t == null ? "" : `・総合${CLEAR_SCORE}点まであと${CLEAR_SCORE - t}点`}` + (r.round.day >= ROUND_DAYS ? "。次に開く日から、次の教材に進みます。" : "")}</div>`;
-  if (live && (r.round.cleared || r.round.day >= ROUND_DAYS)) addNext(box);
+  if (live && (cleared || r.round.day >= ROUND_DAYS)) addNext(box);
 }
 /* reports saved before days were counted: take the days and scores from them once */
 function importRounds(){
