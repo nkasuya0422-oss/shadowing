@@ -1,6 +1,53 @@
 {
  "entries": [
   {
+   "date": "2026-12-31",
+   "title": "New Year's Eve at Home",
+   "focus": "pull ... out of / quota / say out loud / New Year's resolution / I never manage it / I'm a bit worried",
+   "sentences": [
+    {
+     "en": "It's New Year's Eve, and I'm spending a quiet day at my mom's place.",
+     "ja": "大みそか。母の家で静かな一日を過ごしている。"
+    },
+    {
+     "en": "Looking back, this year was full of ups and downs at work.",
+     "ja": "振り返ると、今年の仕事はいいことも大変なこともたくさんあった。"
+    },
+    {
+     "en": "In the spring, we had to pull a staff member out of a client's store.",
+     "ja": "春には、お客さんのお店からスタッフを1人引き上げなければならなかった。"
+    },
+    {
+     "en": "But by the end of the year, I'd finally hit my quota.",
+     "ja": "でも年末までには、ようやくノルマを達成できた。"
+    },
+    {
+     "en": "Tonight, I'm writing down my goals for next year and saying them out loud.",
+     "ja": "今夜は来年の目標を書き出して、声に出して言っている。"
+    },
+    {
+     "en": "Words have power, so I think saying them helps me stick to them.",
+     "ja": "言葉には力があるから、口に出すと続けやすくなると思う。"
+    },
+    {
+     "en": "My New Year's resolution is the same as always: not to catch a cold.",
+     "ja": "新年の抱負はいつもと同じ。風邪をひかないこと。"
+    },
+    {
+     "en": "To be honest, I never manage it, but I'll keep trying.",
+     "ja": "正直、毎年できていないけど、挑戦は続ける。"
+    },
+    {
+     "en": "I'm a bit worried about starting my new job in March.",
+     "ja": "3月から新しい仕事を始めるのが少し心配だ。"
+    },
+    {
+     "en": "Still, I'm excited, and I want to make next year my best one yet.",
+     "ja": "それでも楽しみだし、来年をこれまでで最高の年にしたい。"
+    }
+   ]
+  },
+  {
    "date": "2026-12-30",
    "title": "Back in My Hometown",
    "focus": "quota / ran a bit short of / better than I expected / grew up watching / a bit of a letdown / I have over two months before I start",
@@ -1312,53 +1359,6 @@
     {
      "en": "Maybe our year-end party will feel even better this way.",
      "ja": "こうすれば、忘年会がもっと楽しくなるかもしれない。"
-    }
-   ]
-  },
-  {
-   "date": "2026-12-01",
-   "title": "Day One of December",
-   "focus": "quota / ran a bit short of / say out loud / pull ... out of / work backwards from my goal / existing clients",
-   "sentences": [
-    {
-     "en": "It's the first of December, and my new quota starts today.",
-     "ja": "12月1日。今日から新しいノルマが始まる。"
-    },
-    {
-     "en": "This morning, I ran a bit short of time and skipped breakfast.",
-     "ja": "今朝は少し時間が足りなくて、朝ごはんを抜いた。"
-    },
-    {
-     "en": "At the team meeting, each of us said our monthly goal out loud.",
-     "ja": "チームミーティングで、一人ずつ今月の目標を声に出して言った。"
-    },
-    {
-     "en": "My quota this month is four placements, the same as last month.",
-     "ja": "今月のノルマは稼働決定4件で、先月と同じだ。"
-    },
-    {
-     "en": "I'm going to work backwards from my goal and set weekly targets.",
-     "ja": "ゴールから逆算して、週ごとの目標を決めるつもりだ。"
-    },
-    {
-     "en": "In the afternoon, I heard a partner company might pull two engineers out of a project.",
-     "ja": "午後、ある協力会社がエンジニア2人をプロジェクトから引き上げるかもしれないと聞いた。"
-    },
-    {
-     "en": "If that happens, I'll need to find replacements quickly.",
-     "ja": "もしそうなったら、すぐに代わりの人を探さないといけない。"
-    },
-    {
-     "en": "So I called two existing clients to ask about their upcoming projects.",
-     "ja": "だから、既存のクライアント2社に電話して、今後の案件について聞いた。"
-    },
-    {
-     "en": "On the way home, I stopped by a café and wrote down my plan for the week.",
-     "ja": "帰り道、カフェに寄って今週の計画を書き出した。"
-    },
-    {
-     "en": "It's only day one, but I feel like I'm off to a good start.",
-     "ja": "まだ初日だけど、いいスタートが切れた気がする。"
     }
    ]
   }
