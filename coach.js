@@ -247,7 +247,7 @@ function addLevels(pcm, words, sr) {
 function compactRef(res, scale) {
   const x = scale || 1, r3 = v => +(v * x).toFixed(3);
   return {words: res.words.filter(w => w.err !== "Insertion").map(w => ({
-    n: w.n, err: w.err, acc: w.acc, off: r3(w.off), dur: r3(w.dur), db: w.db, breakErr: w.breakErr.length ? w.breakErr : [], intoErr: [],
+    n: w.n, err: w.err, acc: w.acc, off: r3(w.off), dur: r3(w.dur), db: w.db, st: w.st, breakErr: w.breakErr.length ? w.breakErr : [], intoErr: [],
     phon: w.phon.map(q => ({p: q.p, top: q.nb && q.nb[0] ? q.nb[0].p : undefined}))
   }))};
 }
@@ -399,13 +399,50 @@ function judgeSentence(sentence, az, rate, ref) {
   }
   if (insertions.length) findings.push({type:"insert", i:-1, j:-1, label: insertions.join(", "), status:"warn", msg:"お手本にない語が入っています", tip:"言い直しや「ア」などの付け足しに注意"});
   const mono = az.words.filter(w => w.intoErr.includes("Monotone")).length;
-  if (mono >= Math.max(2, az.words.length / 3)) findings.push({type:"tone", i:-1, j:-1, label:"抑揚", status:"warn", msg:"抑揚が平坦です", tip:"大事な語（名詞・動詞）を高く長く、それ以外を低く短く"});
+  const tone = R ? judgeTone(toks, map, R.map) : null;
+  if (tone) findings.push(...tone.findings);
+  if (!(tone && tone.findings.length) && mono >= Math.max(2, az.words.length / 3)) findings.push({type:"tone", i:-1, j:-1, label:"抑揚", status:"warn", msg:"抑揚が平坦です", tip:"大事な語（名詞・動詞）を高く長く、それ以外を低く短く"});
 
   const order = {ng:0, warn:1, ok:2, info:3};
   findings.sort((a, b) => order[a.status] - order[b.status] || a.i - b.i);
   // how far each word is behind the model, on each one's own clock; follow() lines the clocks up
   const lags = R ? toks.map((t, i) => said(map[i]) && said(R.map[i]) ? +(map[i].off - R.map[i].off).toFixed(2) : null) : null;
-  return {toks, marks, map, findings, scores: az.scores, byModel: !!R, tempo: R ? +R.tempo.toFixed(2) : null, lags};
+  return {toks, marks, map, findings, scores: az.scores, byModel: !!R, tempo: R ? +R.tempo.toFixed(2) : null, lags, pitch: tone ? tone.pitch : null};
+}
+
+/* ---------- intonation, word by word ---------- */
+/* w.st = how high a word goes, in semitones above the middle of the speaker's own voice in that sentence (Material.addPitch).
+   Takes the up to 3 words the model lifts most and checks that the learner lifts them too; the rest of the melody is
+   left alone, since good speakers differ there. Returns {findings, pitch}, or null when too little could be measured. */
+const PLAIN = new Set(("i you he she it we they me my its our their this these those is am isn't aren't wasn't in on by with into about if so when while because " +
+  "i'm i've i'd i'll you're you've you'd you'll he's he'd he'll she's she'd she'll it's it'd it'll we're we've we'd we'll they're they've they'd they'll that's there's").split(" "));
+function judgeTone(toks, map, refMap) {
+  const small = i => !!WEAK[toks[i].n] || PLAIN.has(toks[i].n);        // a rise on "it" or "the" is not worth practising
+  const st = w => w && w.err !== "Omission" && typeof w.st === "number" ? w.st : null;
+  const m = toks.map((t, i) => st(refMap[i])), s = toks.map((t, i) => st(map[i]));
+  const both = toks.map((t, i) => i).filter(i => m[i] != null && s[i] != null);
+  if (both.length < 3 || both.length * 2 < toks.length) return null;
+  const near = i => [i - 1, i + 1].filter(k => toks[k] && !small(k)).map(k => m[k]).filter(v => v != null);
+  const up = both.filter(i => m[i] >= 2.5 && !small(i) && near(i).every(v => m[i] >= v)).sort((a, b) => m[b] - m[a]).slice(0, 3).sort((a, b) => a - b);
+  const findings = up.map(i => {
+    const f = {type:"tone", i, j:i, label: `${toks[i].n} ↗`, metric: s[i], target: +(m[i] * 0.4).toFixed(1), unit:"半音", better:"higher", status:"ok", msg:"お手本と同じように声が上がっています", tip:""};
+    if (m[i] - s[i] >= 3 && s[i] < m[i] * 0.4) {
+      f.status = "warn"; f.msg = s[i] <= -1 ? "お手本はここで声が上がりますが、下がっています" : "お手本はここで声が上がりますが、平らなままです";
+      f.tip = "この語だけ、やりすぎと思うくらい高く長く言う。前後の語は低いまま";
+    }
+    return f;
+  });
+  return {findings, pitch: {m, s}};
+}
+
+/* how far the learner's voice moves up and down compared with the model's, 1 = just as much. The middle of the sentences. */
+function liveliness(sentences) {
+  const sd = v => { const m = v.reduce((a, b) => a + b, 0) / v.length; return Math.sqrt(v.reduce((a, b) => a + (b - m) ** 2, 0) / v.length); };
+  const r = sentences.map(s => {
+    const p = s.pitch ? s.pitch.m.map((m, i) => [m, s.pitch.s[i]]).filter(x => x[0] != null && x[1] != null) : [];
+    return p.length >= 4 && sd(p.map(x => x[0])) > 0.5 ? sd(p.map(x => x[1])) / sd(p.map(x => x[0])) : null;
+  }).filter(v => v != null);
+  return r.length ? +median(r).toFixed(2) : null;
 }
 
 /* ---------- keeping up with the model ---------- */
@@ -448,7 +485,7 @@ function follow(sentences) {
 }
 /* up to 3 sound changes done as well as the model, the harder kinds first, one per sentence where possible */
 function good(sentences) {
-  const RANK = {reduce: 4, tyou: 3, dyou: 3, flap: 3, hdrop: 3, link: 2, double: 2, weak: 1}, all = [];
+  const RANK = {reduce: 4, tyou: 3, dyou: 3, flap: 3, hdrop: 3, tone: 3, link: 2, double: 2, weak: 1}, all = [];
   sentences.forEach((s, k) => s.byModel && s.findings.forEach(f => { if (f.status === "ok" && RANK[f.type]) all.push({k, i: f.i, j: f.j, label: f.label, type: f.type, r: RANK[f.type]}); }));
   all.sort((a, b) => b.r - a.r || a.k - b.k);
   const out = [];
@@ -466,7 +503,7 @@ const FOCUS = {
   pace:  {w:4, kind:"通じやすさ", title:"話す速さ", why:"話す速さは、聞き手のわかりやすさといちばん強く関係します。", how:"スピードを下げて、お手本とぴったり重なる速さから始める。重なったら0.05×ずつ上げる"},
   link:  {w:3, kind:"聞き取り", title:"つながる音・短くなる音", why:"日本人は、知っている単語でも、つながると聞き取りにくくなります。つながった音のまま覚えるのが目的です。", how:"2語を1語のつもりで5回。そのあとお手本を聞いて、同じ音に聞こえるか確かめる"},
   weak:  {w:3, kind:"聞き取り", title:"弱く読む語（to、of など）", why:"日本人は、弱く読まれる短い語を聞き落としやすいことがわかっています。弱い音のまま覚えるのが目的です。", how:"強い語だけを手をたたきながら言う。弱い語は、そのすき間に小さく入れる"},
-  tone:  {w:3, kind:"通じやすさ", title:"抑揚", why:"強弱と高低があると、大事な語が聞き手に伝わりやすくなります。", how:"大事な語を1文に2〜3個決めて、そこだけ高く長く言う"},
+  tone:  {w:3, kind:"通じやすさ", title:"抑揚", why:"強弱と高低があると、大事な語が聞き手に伝わりやすくなります。", how:"↗の語だけ、やりすぎと思うくらい高く長く言う。前後の語は低く短く"},
   pron:  {w:2, kind:"通じやすさ", title:"そのほかの発音", why:"上のものより影響は小さめです。余裕が出てきたら直しましょう。", how:"単語だけをお手本のあとに3回、それから文の中で"},
   th:    {w:1, kind:"通じやすさ", title:"th の音", why:"th は、少しずれても意味が伝わりやすい音です。後回しでかまいません。", how:"舌先を歯に軽く当てて、息や声を出す"}
 };
@@ -485,7 +522,7 @@ function focus(sentences, often) {
   sentences.forEach((s, k) => s.findings.forEach(f => {
     if (f.status !== "ng" && f.status !== "warn") return;
     const key = focusKey(f), g = by[key] || (by[key] = {key, sum: 0, items: []}), again = !!(often && often(k, f));
-    g.sum += (f.status === "ng" ? 2 : 1) * (again ? 1.5 : 1);
+    if (key !== "tone" || !g.items.some(x => x.k === k)) g.sum += (f.status === "ng" ? 2 : 1) * (again ? 1.5 : 1);      // a flat sentence is one problem, however many words it names
     g.items.push({k, label: f.label, again, ng: f.status === "ng", cause: f.cause});
   }));
   const pace = median(sentences.map(s => s.tempo).filter(t => typeof t === "number"));
@@ -498,6 +535,6 @@ function focus(sentences, often) {
       items: g.items.sort((a, b) => b.again - a.again || b.ng - a.ng).slice(0, 4).map(({k, label, again}) => ({k, label, again}))}));
 }
 
-const api = {focus, follow, good, norm, tokenize, annotate, parseAzure, align, judgeSentence, phTip, WEAK, addLevels, compactRef};
+const api = {focus, follow, good, judgeTone, liveliness, norm, tokenize, annotate, parseAzure, align, judgeSentence, phTip, WEAK, addLevels, compactRef};
 if (typeof module !== "undefined" && module.exports) module.exports = api; else root.Coach = api;
 })(typeof window !== "undefined" ? window : globalThis);

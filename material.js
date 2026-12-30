@@ -174,6 +174,52 @@ function voiceTop(pcm, sr){
   return top;
 }
 
+/* ---------- voice pitch ---------- */
+/* Pitch every 10 ms in semitones above 55 Hz (12 = one octave), null where there is no voice. Semitones, so that
+   a low and a high voice can be compared. YIN: the lag at which the wave best repeats itself. */
+function pitchTrack(pcm, sr){
+  const D = Math.max(1, Math.round(sr / 8000)), r = sr / D, n = Math.floor(pcm.length / D), x = new Float32Array(n);
+  for (let i = 0; i < n; i++){ let e = 0; for (let k = 0; k < D; k++) e += pcm[i * D + k]; x[i] = e / D; }
+  const W = Math.round(r * 0.032), lo = Math.floor(r / 420), hi = Math.ceil(r / 65), hop = r / 100, out = [], pow = [];
+  const d = new Float32Array(hi + 2);
+  for (let f = 0; Math.round(f * hop) + W + hi + 1 <= n; f++){
+    const at = Math.round(f * hop); let e = 0; for (let i = 0; i < W; i++) e += x[at + i] * x[at + i];
+    pow.push(e / W); out.push(null);
+  }
+  const loud = pow.slice().sort((p, q) => p - q)[Math.floor(pow.length * 0.95)] || 0;
+  for (let f = 0; f < out.length; f++){
+    if (pow[f] < loud * 1e-3 || !loud) continue;                    // 30 dB below the loud parts: breath or background
+    const at = Math.round(f * hop); let sum = 0, pick = 0;
+    for (let L = 1; L <= hi + 1; L++){
+      let e = 0; for (let i = 0; i < W; i++){ const v = x[at + i] - x[at + i + L]; e += v * v; }
+      sum += e; d[L] = sum ? e * L / sum : 1;
+      if (L > lo + 1 && !pick && d[L-1] < 0.18 && d[L] >= d[L-1]) pick = L - 1;
+      if (pick) break;
+    }
+    if (pick <= lo) continue;
+    const a = d[pick-1], b = d[pick], c = d[pick+1], q = a + c - 2 * b, L = pick + (q > 0 ? 0.5 * (a - c) / q : 0);
+    out[f] = 12 * Math.log2(r / L / 55);
+  }
+  const mid = median(out.filter(v => v != null));
+  return out.map((v, f) => {                                        // drop lone frames and jumps to a wrong octave
+    if (v == null || Math.abs(v - mid) > 14) return null;
+    const near = out.slice(Math.max(0, f - 2), f + 3).filter(u => u != null);
+    return near.length >= 3 ? median(near) : null;
+  });
+}
+const median = a => { const b = a.slice().sort((x, y) => x - y), m = b.length >> 1; return b.length ? (b.length % 2 ? b[m] : (b[m-1] + b[m]) / 2) : null; };
+/* how high each word goes, from its position in the audio ({off, dur} in seconds): sets w.st, in semitones above the
+   middle of the whole clip. A word with hardly any voice in it gets none. */
+function addPitch(pcm, words, sr){
+  const t = pitchTrack(pcm, sr), mid = median(t.filter(v => v != null));
+  words.forEach(w => {
+    if (w.err === "Omission" || !(w.dur > 0) || mid == null) return;
+    const v = t.slice(Math.max(0, Math.floor(w.off * 100) - 1), Math.ceil((w.off + w.dur) * 100)).filter(u => u != null).sort((p, q) => p - q);
+    if (v.length >= 4) w.st = +(v[Math.floor((v.length - 1) * 0.85)] - mid).toFixed(1);
+  });
+  return words;
+}
+
 /* ---------- speed without changing pitch (WSOLA) ---------- */
 function stretch(x, rate, sr) {
   if (Math.abs(rate - 1) < 0.01) return x;
@@ -225,6 +271,6 @@ function id3Title(bytes) {
   return "";
 }
 
-const api = {splitText, parseSentences, voiced, fitSentences, trim, splitTake, voiceTop, stretch, id3Title};
+const api = {splitText, parseSentences, voiced, fitSentences, trim, splitTake, voiceTop, pitchTrack, addPitch, stretch, id3Title};
 if (typeof module !== "undefined" && module.exports) module.exports = api; else root.Material = api;
 })(typeof window !== "undefined" ? window : globalThis);

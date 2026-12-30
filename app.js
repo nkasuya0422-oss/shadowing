@@ -963,13 +963,19 @@ async function modelRef(take, text, i){
     keys.slice(0, Math.max(0, keys.length - 100)).forEach(k => delete store_[k]);   // newest 100 sentences
     store.set("modelref", store_);
   };
+  // pitch is worked out here on the phone, so models measured before it existed get it without another Azure assessment
+  const withPitch = async (key, clip) => {
+    const ref = store_[key];
+    if (!ref.pitched) try { Material.addPitch(await decode16k(await (await fetch(await clip())).blob()), ref.words, 16000); ref.pitched = 1; keep(key, ref); } catch(e){}
+    return ref;
+  };
   try {
     if (take.file){
       if (!take.modelUrl) return null;
       const pcm = await decode16k(await (await fetch(take.modelUrl)).blob());
       if (pcm.length > 16000 * 30) return null;
       const res = await assess(wav(pcm), text);
-      return res.ok ? Coach.compactRef({words: Coach.addLevels(pcm, res.words)}, 1 / take.rate) : null;
+      return res.ok ? Coach.compactRef({words: Material.addPitch(pcm, Coach.addLevels(pcm, res.words), 16000)}, 1 / take.rate) : null;
     }
     if (take.script.mat){                                          // measured once as recorded; the speed only scales the times
       await matsReady;
@@ -982,17 +988,17 @@ async function modelRef(take, text, i){
         if (!res.ok) return null;
         keep(key, Coach.compactRef({words: Coach.addLevels(pcm, res.words)}));
       }
-      return {words: store_[key].words.map(w => Object.assign({}, w, {off: w.off / take.rate, dur: w.dur / take.rate}))};
+      const ref = await withPitch(key, () => matClip(m.id, i, 1));
+      return {words: ref.words.map(w => Object.assign({}, w, {off: w.off / take.rate, dur: w.dur / take.rate}))};
     }
     const voice = take.voice && take.voice.startsWith("az:") ? take.voice.slice(3) : AZ_VOICES[0][0];
     const key = `1|${voice}|${take.rate}|${text}`;
-    if (store_[key]){ return store_[key]; }
+    if (store_[key]) return await withPitch(key, () => azClip(text, voice, take.rate));
     const pcm = await decode16k(await (await fetch(await azClip(text, voice, take.rate))).blob());
     const res = await assess(wav(pcm), text);
     if (!res.ok) return null;
-    const ref = Coach.compactRef({words: Coach.addLevels(pcm, res.words)});
-    keep(key, ref);
-    return ref;
+    keep(key, Coach.compactRef({words: Coach.addLevels(pcm, res.words)}));
+    return await withPitch(key, () => azClip(text, voice, take.rate));
   } catch(e){ return null; }                                      // fall back to the fixed limits; the take is still judged
 }
 
@@ -1019,10 +1025,10 @@ async function submit(take){
       prog(0.1 + 0.85 * i / segs.length, `${i+1}/${segs.length}文目を評価中…`);
       const clip = pcm.subarray(Math.floor(g.a * 16000), Math.floor(g.b * 16000));
       const res = await assess(wav(clip), g.text);
-      Coach.addLevels(clip, res.words);
+      Coach.addLevels(clip, res.words); Material.addPitch(clip, res.words, 16000);
       prog(0.1 + 0.85 * (i + 0.5) / segs.length, `${i+1}/${segs.length}文目をお手本と比較中…`);
       const j = Coach.judgeSentence(g.text, res, take.rate, await modelRef(take, g.text, i));
-      out.push({en: g.text, ja: g.ja, a: g.a, b: g.b, scores: res.scores, heard: res.display, byModel: j.byModel, tempo: j.tempo, lags: j.lags, shift: g.shift,
+      out.push({en: g.text, ja: g.ja, a: g.a, b: g.b, scores: res.scores, heard: res.display, byModel: j.byModel, tempo: j.tempo, lags: j.lags, shift: g.shift, pitch: j.pitch,
         tok: j.map.map(w => w ? {acc: w.acc, err: w.err} : {acc: null, err: "Omission"}),
         findings: j.findings.map(f => ({type: f.type, i: f.i, j: f.j, status: f.status, label: f.label, msg: f.msg, tip: f.tip, ph: f.ph, like: f.like, stop: f.stop, gone: f.gone,
           metric: typeof f.metric === "number" ? +f.metric.toFixed(2) : null, target: f.target, unit: f.unit, better: f.better}))});
@@ -1031,15 +1037,17 @@ async function submit(take){
     const lag = Coach.follow(out);                                 // also explains dropped words, so before anything reads the findings
     out.forEach(s => { delete s.lags; delete s.shift; });
     const report = {id: take.id + "-" + Date.now(), date: new Date().toLocaleString("ja-JP", {month:"numeric", day:"numeric", hour:"2-digit", minute:"2-digit"}),
-      title: take.script.title, rate: take.rate, sentences: out, total: totalScores(out), lag, good: Coach.good(out)};
+      title: take.script.title, rate: take.rate, sentences: out, total: totalScores(out), lag, good: Coach.good(out), lively: Coach.liveliness(out)};
     if (take.script.mat && !take.file) report.mat = take.script.mat;
     report.progress = trackProgress(report, take.script);
     const often = new Set(report.progress.weak.map(w => w.id));
     report.focus = Coach.focus(out, (k, f) => often.has(issueId(k, f)));
-    const rd = scored(take.script, report.total.pron, take.id);
+    const rd = scored(take.script, passOf(report.total), take.id);
     report.round = {key: roundKey(take.script), day: rd.days.length, cleared: rd.cleared};
     takeAudio.set(report.id, take.url);
-    const hist = store.get("reports", []); hist.unshift(report);
+    const hist = store.get("reports", []), before = hist.find(r => r.round && r.round.key === report.round.key && r.lively != null);
+    if (before) report.livelyBefore = before.lively;
+    hist.unshift(report);
     while (hist.length && !store.set("reports", hist.slice(0, 30))) hist.pop();
     $("progressCard").hidden = true;                               // before scrolling to the report, or it lands too far down
     renderReport(report); renderHist(); renderIssues();
@@ -1082,7 +1090,7 @@ const STEPS = {
   pron: ["単語だけをお手本のあとに3回 → 文の中で", "鏡で口の形を見ながら、単語 → 文の順で5回ずつ"],
   omit: ["英文を表示したまま（ブラインドをオフ）で、遅れないようについていく", "スピードを0.8×に下げて、まずついていくことを優先"],
   insert: ["言い直さずに最後まで止めずに言い切る", "0.8×で、間違えても止まらずに続ける練習"],
-  tone: ["大事な語（名詞・動詞）を高く長く、それ以外を低く短く", "お手本の高低を手で上下に描きながらまねする"],
+  tone: ["お手本のこの語を3回聞き、やりすぎと思うくらい高く言ってから、文全体へ", "お手本を聞きながら、声の高さを手で上下に描く。次に、同じ動きをしながら言う"],
   stop: ["止まった所の前後3〜4語を、1つのかたまりとして5回言ってから、文全体へ", "英文を見ないで言えるまで、その文だけをリピートしてから録音する"]
 };
 /* 苦手 = missed 3 times or more, and at least half of the last 6 tries, in the same material */
@@ -1096,7 +1104,8 @@ function advice(issue){
   if (n <= 1 || !steps.length) return issue.tip || "";
   return steps[Math.min(n - 2, steps.length - 1)];
 }
-const fmtMetric = (v, unit) => v == null ? "–" : unit === "点" ? `${Math.round(v)}点` : `${v.toFixed(2)}秒`;
+const atLeast = unit => unit === "秒" ? "以下" : "以上";
+const fmtMetric = (v, unit) => v == null ? "–" : unit === "半音" ? `${v > 0 ? "+" : ""}${v.toFixed(1)}半音` : unit === "点" ? `${Math.round(v)}点` : `${v.toFixed(2)}秒`;
 
 const issueId = (k, f) => `${k}|${f.type}|${f.type === "insert" ? "" : f.label}`;
 /* sound-change issues saved under rules that have since been corrected no longer exist in the sentence */
@@ -1122,6 +1131,7 @@ function trackProgress(report, script){
       const good = tk && tk.err !== "Omission" && typeof tk.acc === "number" && tk.acc >= 70;
       st = good ? "ok" : "ng"; metric = tk && typeof tk.acc === "number" ? tk.acc : null;
     }
+    else if (is.type === "tone" && (is.i >= 0 || report.sentences[is.k] && report.sentences[is.k].findings.some(f => f.type === "tone" && f.i >= 0))) st = "info";
     if (st === "info"){ is.resolved = true; return; }              // no longer judged here: neither fixed nor failed
     const prev = is.last;
     is.last = metric;
@@ -1161,13 +1171,13 @@ function renderIssues(){
   const nWeak = open.filter(isWeakSpot).length;
   card.innerHTML = `<h2>この英文の課題（${open.length}${nWeak ? `・苦手 ${nWeak}` : ""}）</h2><div class="sub">前回までの添削で残っているものです。ここを意識して録音しましょう。</div><ul class="finds"></ul>`;
   const ul = card.querySelector("ul");
-  open.slice(0, 8).forEach(is => {
+  open.filter((is, n) => is.type !== "tone" || open.slice(0, n).filter(x => x.type === "tone").length < 3).slice(0, 8).forEach(is => {
     const li = document.createElement("li"); li.className = is.streak >= 2 ? "ng" : "warn"; li.style.display = "grid";
     li.innerHTML = `<span class="ic">${is.streak >= 2 ? "✗" : "△"}</span><span><span class="lb"></span> <span class="ms"></span><div class="tp"></div></span>`;
     const weak = isWeakSpot(is);
     li.querySelector(".lb").textContent = `${is.k + 1}文目 ${is.label}`;
     if (weak) li.querySelector(".lb").insertAdjacentHTML("afterend", ' <span class="chip wk">苦手</span>');
-    li.querySelector(".ms").textContent = (is.okRun ? "前回はできました。あと1回で克服" : weak ? `${triesText(is)}まちがい` : is.streak >= 2 ? `${is.streak}回連続` : "前回") + (is.last != null ? `・前回 ${fmtMetric(is.last, is.unit)}` : "") + (is.target != null ? `（目標 ${fmtMetric(is.target, is.unit)}${is.unit === "点" ? "以上" : "以下"}）` : "");
+    li.querySelector(".ms").textContent = (is.okRun ? "前回はできました。あと1回で克服" : weak ? `${triesText(is)}まちがい` : is.streak >= 2 ? `${is.streak}回連続` : "前回") + (is.last != null ? `・前回 ${fmtMetric(is.last, is.unit)}` : "") + (is.target != null ? `（目標 ${fmtMetric(is.target, is.unit)}${atLeast(is.unit)}）` : "");
     li.querySelector(".tp").textContent = advice(is);
     ul.appendChild(li);
   });
@@ -1178,7 +1188,7 @@ function progressHTML(p){
   const line = (ic, cls, label, msg, tip) => `<li class="${cls}" style="display:grid"><span class="ic">${ic}</span><span><span class="lb">${esc(label)}</span> <span class="ms">${esc(msg)}</span>${tip ? `<div class="tp">${esc(tip)}</div>` : ""}</span></li>`;
   let h = `<div class="rsent"><h2>前回からの変化（${p.attempt}回目）</h2><ul class="finds">`;
   p.fixed.forEach(f => { h += line(f.mastered ? "◎" : "✓", "ok", `${f.k + 1}文目 ${f.label}`, (f.mastered ? "克服！2回続けてできました" : "改善しました") + (f.prev != null && f.now != null ? `（${fmtMetric(f.prev, f.unit)} → ${fmtMetric(f.now, f.unit)}）` : ""), f.mastered ? "" : "次も同じようにできたら克服です"); });
-  p.still.filter(f => !f.weak).forEach(f => { h += line("✗", "ng", `${f.k + 1}文目 ${f.label}`, `まだ（${f.count}回連続）` + (f.prev != null && f.now != null ? `${fmtMetric(f.prev, f.unit)} → ${fmtMetric(f.now, f.unit)}` : "") + (f.target != null ? `・目標 ${fmtMetric(f.target, f.unit)}${f.unit === "点" ? "以上" : "以下"}` : ""), "次はこう練習：" + f.advice); });
+  p.still.filter(f => !f.weak).forEach(f => { h += line("✗", "ng", `${f.k + 1}文目 ${f.label}`, `まだ（${f.count}回連続）` + (f.prev != null && f.now != null ? `${fmtMetric(f.prev, f.unit)} → ${fmtMetric(f.now, f.unit)}` : "") + (f.target != null ? `・目標 ${fmtMetric(f.target, f.unit)}${atLeast(f.unit)}` : ""), "次はこう練習：" + f.advice); });
   if (p.fresh.length) h += line("△", "warn", "新しい課題", `${p.fresh.length}件（下の各文に表示）`, "");
   if (!p.fixed.length && !p.still.length && !p.fresh.length && !(p.weak || []).length) h += line("✓", "ok", "課題なし", "前回の課題はすべて解決済みです", "");
   if (!/<li/.test(h)) return "";                                   // everything left is listed as 苦手 above
@@ -1186,19 +1196,38 @@ function progressHTML(p){
 }
 
 /* ---------- report ---------- */
+/* The melody of one sentence, word by word: the model's and the learner's, each around the middle of its own voice.
+   Only the words the model lifts are named; the text itself stands right above. */
+function pitchChart(s){
+  const p = s.pitch, up = s.findings.filter(f => f.type === "tone" && f.i >= 0); if (!p || !up.length) return null;
+  const W = 320, L = 8, top = 34, H = 84, n = p.m.length, all = p.m.concat(p.s).filter(v => v != null), hi = Math.max(4, ...all), lo = Math.min(-4, ...all);
+  const x = i => L + (W - 2 * L) * (n > 1 ? i / (n - 1) : 0.5), y = v => top + H * (hi - v) / (hi - lo);
+  const line = (a, c) => { const q = a.map((v, i) => v == null ? null : [x(i), y(v)]).filter(Boolean); return `<polyline class="${c}" points="${q.map(b => b.map(v => v.toFixed(1)).join()).join(" ")}"/>`; };
+  let end = [-9, -9], g = "";
+  up.forEach(f => {
+    const word = f.label, w = word.length * 6.6, cx = Math.min(W - w / 2 - 1, Math.max(w / 2 + 1, x(f.i))), row = cx - w / 2 > end[0] + 6 ? 0 : 1; end[row] = cx + w / 2;
+    g += `<line class="pg" x1="${x(f.i).toFixed(1)}" x2="${x(f.i).toFixed(1)}" y1="${row ? 28 : 15}" y2="${top + H}"/><text x="${cx.toFixed(1)}" y="${row ? 25 : 12}" text-anchor="middle">${esc(word)}</text>`;
+  });
+  const dot = (a, c) => up.map(f => `<circle class="${c}" cx="${x(f.i).toFixed(1)}" cy="${y(a[f.i]).toFixed(1)}" r="4.5"/>`).join("");
+  const box = document.createElement("div"); box.className = "pitch" + (up.some(f => f.status === "warn") ? " on" : "");
+  box.innerHTML = `<div class="sub plg"><b>声の高さ</b><span><i class="pm"></i>お手本</span><span><i class="ps"></i>自分</span></div>
+    <svg viewBox="0 0 ${W} ${top + H + 4}" role="img" aria-label="${esc(up.map(f => `${f.label.replace(" ↗", "")}：お手本 ${fmtMetric(p.m[f.i], "半音")}、自分 ${fmtMetric(p.s[f.i], "半音")}`).join("、"))}"><line class="pz" x1="0" x2="${W}" y1="${y(0).toFixed(1)}" y2="${y(0).toFixed(1)}"/>${g}${line(p.m, "pm")}${line(p.s, "ps")}${dot(p.m, "pm")}${dot(p.s, "ps")}</svg>`;
+  return box;
+}
 /* the few things worth working on first, then the spots missed again and again */
 function focusHTML(r){
   let h = "";
   if (r.good && r.good.length) h += `<div class="sub"><b class="okmsg">よかった点</b>　${r.good.map(g => `${g.k + 1}文目 ${esc(g.label)}`).join("、")}は、お手本に近く言えています。</div>`;
   if (r.lag) h += `<div class="sub"><b>お手本からの遅れ</b>　ふだん約${Math.max(0, r.lag.avg).toFixed(1)}秒。` + (r.lag.worst
     ? `${r.lag.worst.k + 1}文目の「${esc(r.lag.worst.word)}」のあたりから${r.lag.worst.v.toFixed(1)}秒に広がりました。ここで追いつけなくなったようです。` : "最後まで大きく広がらずについていけています。") + `</div>`;
+  if (r.lively != null) h += `<div class="sub"><b>声の上げ下げ</b>　お手本の約${Math.round(r.lively * 100)}%の幅です${r.livelyBefore != null ? `（前回は約${Math.round(r.livelyBefore * 100)}%）` : ""}。${r.lively >= 0.6 ? "十分に動いています。" : "↗の語をもっと高くすると広がります。"}</div>`;
   if (r.focus) h += `<div class="focus"><h2>今回の重点</h2>` + (r.focus.length ? r.focus.map((f, n) => `<div class="fitem"><div class="fh"><b>${n + 1}</b><span class="ft">${esc(f.title)}</span><span class="chip">${esc(f.kind)}</span></div>
       <div class="fx">${f.key === "pace" ? `語の長さが、お手本の約${f.pace.toFixed(1)}倍です` : f.items.map(i => `${i.k + 1}文目 ${esc(i.label)}${i.again ? ' <span class="chip wk">苦手</span>' : ""}`).join("、") + (f.count > f.items.length ? ` ほか${f.count - f.items.length}か所` : "")}</div>
       <div class="sub">${esc(f.why)}</div><div class="fp">練習：${esc(f.how)}</div></div>`).join("") + `<div class="sub">聞き取りと話す力に効く順に、3つまで選んでいます。まずここだけ直せば十分です。</div>`
     : `<div class="sub">大きな課題はありません。スピードを上げるか、英文を隠して挑戦しましょう。</div>`) + `</div>`;
   const w = r.progress && r.progress.weak || [];
   if (w.length) h += `<div class="rsent"><h2>この教材の苦手（${w.length}）</h2><div class="sub">何度もまちがえている所です。2回続けてできたら克服です。</div><ul class="finds">` +
-    w.map(f => `<li class="ng" style="display:grid"><span class="ic">!</span><span><span class="lb">${f.k + 1}文目 ${esc(f.label)}</span> <span class="ms">${f.tries}まちがい${f.now != null && f.target != null ? `・今回 ${fmtMetric(f.now, f.unit)}（目標 ${fmtMetric(f.target, f.unit)}${f.unit === "点" ? "以上" : "以下"}）` : ""}</span><div class="tp">次はこう練習：${esc(f.advice)}</div></span></li>`).join("") + `</ul></div>`;
+    w.map(f => `<li class="ng" style="display:grid"><span class="ic">!</span><span><span class="lb">${f.k + 1}文目 ${esc(f.label)}</span> <span class="ms">${f.tries}まちがい${f.now != null && f.target != null ? `・今回 ${fmtMetric(f.now, f.unit)}（目標 ${fmtMetric(f.target, f.unit)}${atLeast(f.unit)}）` : ""}</span><div class="tp">次はこう練習：${esc(f.advice)}</div></span></li>`).join("") + `</ul></div>`;
   return h;
 }
 function basis(r){
@@ -1211,11 +1240,11 @@ const ICON = {ng:"✗", warn:"△", ok:"✓", info:"i"};
 function renderReport(r){
   const card = $("reportCard"); card.hidden = false; card.innerHTML = "";
   const t = r.total, tile = (v, l, main) => `<div class="tile${main ? " main" : ""}"><b>${v == null ? "–" : v}</b><span>${l}</span></div>`;
-  const ng = r.sentences.reduce((n, s) => n + s.findings.filter(f => f.status === "ng").length, 0);
+  const num = st => r.sentences.reduce((n, s) => n + s.findings.filter(f => f.status === st).length, 0), ng = num("ng"), soft = num("warn");
   card.insertAdjacentHTML("beforeend", `<div class="hd row" style="justify-content:space-between"><h2>${esc(r.title)}</h2><span class="sub">${esc(r.date)}・${r.rate.toFixed(2)}×</span></div>
     <div class="tiles">${tile(t.pron,"総合",true)}${tile(t.acc,"正確さ")}${tile(t.flu,"流暢さ")}${tile(t.pros,"抑揚")}${tile(t.comp,"完全さ")}</div>
     <div class="round" id="reportRound" hidden></div>
-    <div class="sub">直したいところ ${ng}か所。赤い ‿ はつながっていない所、色の付いた語は発音が崩れた語です。</div>
+    <div class="sub">直したいところ ✗${ng}か所・△${soft}か所。赤い ‿ はつながっていない所、色の付いた語は発音が崩れた語です。</div>
     <div class="sub">${basis(r)}</div>
     <label class="toggle"><input type="checkbox" id="showAll"> できている所も表示</label>${focusHTML(r)}${progressHTML(r.progress)}`);
   if (r.round) renderReportRound(r);
@@ -1245,6 +1274,7 @@ function renderReport(r){
     sec.querySelector(".hd .row").appendChild(sb);
     sec.appendChild(sentenceEl(s.en, {tok: s.tok, marks: markStatus}));
     if (s.ja){ const j = document.createElement("div"); j.className = "ja"; j.textContent = s.ja; sec.appendChild(j); }
+    const chart = pitchChart(s); if (chart) sec.appendChild(chart);
     const ul = document.createElement("ul"); ul.className = "finds";
     s.findings.forEach(f => {
       const li = document.createElement("li"); li.className = f.status;
@@ -1276,7 +1306,7 @@ function renderReport(r){
 
 function claudePrompt(r){
   const lines = r.sentences.map((s, k) => {
-    const f = s.findings.filter(x => x.status !== "ok").map(x => `  - [${x.status}] ${x.label}: ${x.msg}`).join("\n");
+    const f = s.findings.filter(x => x.status !== "ok").map(x => `  - [${x.status}] ${x.label}: ${x.msg}${x.unit === "半音" && s.pitch ? `（お手本 ${fmtMetric(s.pitch.m[x.i], "半音")}、自分 ${fmtMetric(x.metric, "半音")}）` : ""}`).join("\n");
     return `${k+1}. ${s.en}\n  スコア: ${s.scores ? Math.round(s.scores.pron) : "–"} / 聞き取り: ${s.heard || "-"}\n${f || "  - 問題なし"}`;
   }).join("\n");
   return `英語のシャドーイングの発音評価結果です（Azureの発音評価による実測）。日本人学習者向けに、カタカナや口の動きなど感覚的にわかる言葉で、優先度の高い順に3〜5つ、具体的な直し方と練習法を教えてください。リンキング・弱形・脱落など音の変化に特に注目してください。
@@ -1345,11 +1375,16 @@ function renderDaily(){
   });
 }
 
-/* ---------- 教材の進め方: the same material on 4 days, or until 総合 reaches 90, then the next one ---------- */
+/* ---------- 教材の進め方: the same material on 4 days, or until it is passed, then the next one ---------- */
+/* What has to reach 90 is 総合 without 抑揚, which is weighed as Azure does without prosody: the lowest part counts most. */
+const passOf = t => {
+  const v = [t.acc, t.flu, t.comp]; if (v.some(x => typeof x !== "number")) return t.pron;
+  v.sort((a, b) => a - b); return Math.round(0.6 * v[0] + 0.2 * v[1] + 0.2 * v[2]);
+};
 const ROUND_DAYS = 4, CLEAR_SCORE = 90;
 const dayJST = ms => new Date(ms).toLocaleDateString("sv-SE", {timeZone: "Asia/Tokyo"}), todayJST = () => dayJST(Date.now());
 const roundKey = sc => sc.mat ? "m:" + sc.mat : scriptKey(sc);
-/* {days: dates practised, best: best 総合, cleared: reached CLEAR_SCORE, done: finished at least once}. Read against the
+/* {days: dates practised, best: best passOf(), cleared: reached CLEAR_SCORE, done: finished at least once}. Read against the
    current CLEAR_SCORE, so scores from before it was lowered count too. */
 const roundOf = sc => {
   const r = Object.assign({days: [], best: null, cleared: false, done: false}, store.get("rounds", {})[roundKey(sc)]);
@@ -1411,25 +1446,36 @@ function addNext(box){
 function renderRound(){
   const box = $("round"), r = roundOf(current), n = r.days.length, today = r.days.includes(todayJST());
   const best = r.best == null ? "" : `・最高 ${r.best}点`;
-  const text = r.cleared ? `クリア！総合${r.best}点を取りました。`
+  const text = r.cleared ? `クリア！${r.best}点を取りました。`
     : n >= ROUND_DAYS ? `${n}日練習しました${best}。${today ? "次に開く日から、" : ""}次の教材に進みます。`
-    : `${n + (today ? 0 : 1)}日目${today ? "・今日は練習済み" : ""}${best}<div class="sub">${ROUND_DAYS}日くり返します。総合${CLEAR_SCORE}点以上なら、その時点で次の教材へ。</div>`;
+    : `${n + (today ? 0 : 1)}日目${today ? "・今日は練習済み" : ""}${best}<div class="sub">${ROUND_DAYS}日くり返します。抑揚を除いた点が${CLEAR_SCORE}点以上なら、その時点で次の教材へ。</div>`;
   box.innerHTML = (movedMsg ? `<div class="sub">${esc(movedMsg)}</div>` : "") + `<div><span class="dots" aria-hidden="true">${"●".repeat(Math.min(n, ROUND_DAYS))}${"○".repeat(Math.max(0, ROUND_DAYS - n))}</span> ${text}</div>`;
   if (roundOver(r)) addNext(box);
 }
 function renderReportRound(r){
-  const box = $("reportRound"), live = r.round.key === roundKey(current) && (store.get("reports", [])[0] || {}).id === r.id, t = r.total.pron, cleared = r.round.cleared || (t != null && t >= CLEAR_SCORE);
+  const box = $("reportRound"), live = r.round.key === roundKey(current) && (store.get("reports", [])[0] || {}).id === r.id, t = passOf(r.total), cleared = r.round.cleared || (t != null && t >= CLEAR_SCORE);
   if (!live && !cleared) return;
   box.hidden = false;
-  box.innerHTML = `<div>${cleared ? (t >= CLEAR_SCORE ? `クリア！総合${CLEAR_SCORE}点以上です。` : "この教材はクリア済みです。")
-    : `${r.round.day}日目（全${ROUND_DAYS}日）${t == null ? "" : `・総合${CLEAR_SCORE}点まであと${CLEAR_SCORE - t}点`}` + (r.round.day >= ROUND_DAYS ? "。次に開く日から、次の教材に進みます。" : "")}</div>`;
+  box.innerHTML = `<div>${cleared ? (t >= CLEAR_SCORE ? `クリア！抑揚を除いた点が${t}点でした。` : "この教材はクリア済みです。")
+    : `${r.round.day}日目（全${ROUND_DAYS}日）${t == null ? "" : `・抑揚を除くと${t}点、${CLEAR_SCORE}点まであと${CLEAR_SCORE - t}点`}` + (r.round.day >= ROUND_DAYS ? "。次に開く日から、次の教材に進みます。" : "")}</div>`;
   if (live && (cleared || r.round.day >= ROUND_DAYS)) addNext(box);
 }
 /* reports saved before days were counted: take the days and scores from them once */
 function importRounds(){
   if (store.get("rounds", null)) return;
   store.set("rounds", {});
-  store.get("reports", []).slice().reverse().forEach(r => { const ms = Number(String(r.id).split("-")[0]); if (ms > 1e12 && r.sentences && r.total) scored({mat: r.mat, sentences: r.sentences}, r.total.pron, ms); });
+  store.get("reports", []).slice().reverse().forEach(r => { const ms = Number(String(r.id).split("-")[0]); if (ms > 1e12 && r.sentences && r.total) scored({mat: r.mat, sentences: r.sentences}, passOf(r.total), ms); });
+  store.set("roundsV", 2);
+}
+/* until version 2 the best score included 抑揚: raise it from the reports of the days being counted, once */
+function updateRounds(){
+  if (store.get("roundsV", 1) >= 2) return;
+  const all = store.get("rounds", {});
+  store.get("reports", []).forEach(r => {
+    const ms = Number(String(r.id).split("-")[0]), k = r.total && r.sentences && roundKey({mat: r.mat, sentences: r.sentences}), p = k && passOf(r.total);
+    if (all[k] && typeof p === "number" && all[k].days.includes(dayJST(ms))) all[k].best = Math.max(all[k].best || 0, p);
+  });
+  store.set("rounds", all); store.set("roundsV", 2);
 }
 /* on opening, and when the app comes back on another day: move on if the current material is finished.
    A daily text or sample not started yet gives way to today's text, once a day. */
@@ -1440,10 +1486,10 @@ async function openDay(){
   if (session || repeating || busy) return;
   const today = openedOn = todayJST(), r = roundOf(current), t = dailyList.find(e => e.date === today), was = current.title;
   if (r.cleared || (roundOver(r) && !r.days.includes(today))){
-    if (goNext()){ store.set("dailySeen", today); movedMsg = `「${was}」は${r.cleared ? `総合${CLEAR_SCORE}点以上でクリアした` : `${ROUND_DAYS}日練習した`}ので、次の教材に進みました。`; renderRound(); }
+    if (goNext()){ store.set("dailySeen", today); movedMsg = `「${was}」は${r.cleared ? `${CLEAR_SCORE}点以上でクリアした` : `${ROUND_DAYS}日練習した`}ので、次の教材に進みました。`; renderRound(); }
   } else if (t && !current.mat && !r.days.length && store.get("dailySeen", "") !== today){ store.set("dailySeen", today); setScript(asScript(t)); }
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden && openedOn && openedOn !== todayJST()) openDay(); });
 
-importRounds(); render(); applyView(); loadVoices(); renderHist(); setMode(mode); openDay();
+importRounds(); updateRounds(); render(); applyView(); loadVoices(); renderHist(); setMode(mode); openDay();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js", {updateViaCache: "none"}).catch(() => {});
