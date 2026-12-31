@@ -1,6 +1,53 @@
 {
  "entries": [
   {
+   "date": "2027-01-01",
+   "title": "New Year's Day at the Shrine",
+   "focus": "I liked the atmosphere / ran a bit short of / quota / That's a tough question / hang out with / I'd love to see him again",
+   "sentences": [
+    {
+     "en": "Happy New Year! This morning, my mom and I visited a shrine near our house.",
+     "ja": "あけましておめでとう！今朝、母と家の近くの神社にお参りした。"
+    },
+    {
+     "en": "It was crowded, but I liked the atmosphere. It was calm and a little festive.",
+     "ja": "混んでいたけど、雰囲気がよかった。落ち着いていて、少しお祭りっぽかった。"
+    },
+    {
+     "en": "We ran a bit short of cash, so we shared one cup of amazake.",
+     "ja": "現金が少し足りなかったので、甘酒を1杯だけ二人で分けた。"
+    },
+    {
+     "en": "I drew a fortune, and it said this would be a lucky year for work.",
+     "ja": "おみくじを引いたら、今年は仕事運がいいと書いてあった。"
+    },
+    {
+     "en": "That made me think about my quota, even though I'm leaving sales in March.",
+     "ja": "3月には営業を離れるのに、それでノルマのことを考えてしまった。"
+    },
+    {
+     "en": "My mom asked me what I'm looking forward to most this year.",
+     "ja": "母に、今年いちばん楽しみなことは何かと聞かれた。"
+    },
+    {
+     "en": "I said, \"That's a tough question,\" and we both laughed.",
+     "ja": "「難しい質問だね」と言って、二人で笑った。"
+    },
+    {
+     "en": "On the way home, we ran into an old classmate I used to hang out with.",
+     "ja": "帰り道、昔よく一緒に遊んでいた同級生にばったり会った。"
+    },
+    {
+     "en": "It was so good to catch up, and I'd love to see him again soon.",
+     "ja": "近況を話せてすごくうれしかったし、また近いうちに会いたい。"
+    },
+    {
+     "en": "Tonight we're having ozoni, and I'm probably going to eat way too much.",
+     "ja": "今夜はお雑煮で、たぶん食べすぎてしまうと思う。"
+    }
+   ]
+  },
+  {
    "date": "2026-12-31",
    "title": "New Year's Eve at Home",
    "focus": "pull ... out of / quota / say out loud / New Year's resolution / I never manage it / I'm a bit worried",
@@ -1312,53 +1359,6 @@
     {
      "en": "Tomorrow, I'll start with the clients I'm on good terms with.",
      "ja": "明日は、仲のいいお客さんから当たってみよう。"
-    }
-   ]
-  },
-  {
-   "date": "2026-12-02",
-   "title": "A Fresh Plan for December",
-   "focus": "quota / pull ... out of / ran a bit short of / work backwards from my goal / say out loud",
-   "sentences": [
-    {
-     "en": "It's only the second day of December, but I'm already thinking about my quota.",
-     "ja": "まだ12月2日なのに、もうノルマのことを考えている。"
-    },
-    {
-     "en": "Our quota this month is a little higher, so I want to start strong.",
-     "ja": "今月のノルマは少し高めなので、いいスタートを切りたい。"
-    },
-    {
-     "en": "This morning, a client asked us to pull one engineer out of their project early.",
-     "ja": "今朝、顧客からエンジニアを1人、予定より早くプロジェクトから引き上げてほしいと言われた。"
-    },
-    {
-     "en": "It wasn't about his skills; their budget just got cut for next year.",
-     "ja": "彼のスキルの問題ではなく、来年度の予算が削られただけだ。"
-    },
-    {
-     "en": "I ran a bit short of time in the meeting, so I'll follow up tomorrow.",
-     "ja": "打ち合わせで少し時間が足りなかったので、明日フォローする。"
-    },
-    {
-     "en": "Tonight, I worked backwards from my goal and made a simple plan.",
-     "ja": "今夜、目標から逆算してシンプルな計画を立てた。"
-    },
-    {
-     "en": "I need two more placements by the twentieth, before everyone gets busy.",
-     "ja": "みんなが忙しくなる前に、20日までにあと2件の稼働決定が必要だ。"
-    },
-    {
-     "en": "Then I said it out loud at my desk: \"I can do this.\"",
-     "ja": "それから自分の席で「できる」と声に出して言った。"
-    },
-    {
-     "en": "My coworker laughed, but then he said the same thing out loud too.",
-     "ja": "同僚は笑ったけど、そのあと彼も同じことを声に出して言った。"
-    },
-    {
-     "en": "Maybe our year-end party will feel even better this way.",
-     "ja": "こうすれば、忘年会がもっと楽しくなるかもしれない。"
     }
    ]
   }
