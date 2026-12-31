@@ -19,6 +19,8 @@ function tokenize(sentence) {
   return out;
 }
 
+const Kana = typeof module !== "undefined" && module.exports ? require("./kana.js") : root.Kana;
+
 /* ---------- sound-change rules ---------- */
 const VOWEL = /^[aeiou]/;
 const startsVowelSound = w => {
@@ -403,11 +405,63 @@ function judgeSentence(sentence, az, rate, ref) {
   if (tone) findings.push(...tone.findings);
   if (!(tone && tone.findings.length) && mono >= Math.max(2, az.words.length / 3)) findings.push({type:"tone", i:-1, j:-1, label:"抑揚", status:"warn", msg:"抑揚が平坦です", tip:"大事な語（名詞・動詞）を高く長く、それ以外を低く短く"});
 
+  addSay(toks, marks, map, R && R.map, findings);
   const order = {ng:0, warn:1, ok:2, info:3};
   findings.sort((a, b) => order[a.status] - order[b.status] || a.i - b.i);
   // how far each word is behind the model, on each one's own clock; follow() lines the clocks up
   const lags = R ? toks.map((t, i) => said(map[i]) && said(R.map[i]) ? +(map[i].off - R.map[i].off).toFixed(2) : null) : null;
   return {toks, marks, map, findings, scores: az.scores, byModel: !!R, tempo: R ? +R.tempo.toFixed(2) : null, lags, pitch: tone ? tone.pitch : null};
+}
+
+/* ---------- what to say instead ---------- */
+/* Adds to each finding the words to practise as one piece (chunk) and how they sound in katakana (say).
+   The phonemes are the ones Azure expected for each word, so nothing more has to be asked of it. */
+function addSay(toks, marks, map, refMap, findings) {
+  const weak = new Set(marks.filter(m => m.type === "weak").map(m => m.i));
+  const joined = i => marks.some(m => m.j === i + 1 && m.i === i && !/^(weak|reduce)$/.test(m.type));      // word i runs into the next one
+  findings.forEach(f => {
+    if (f.i < 0 || !(f.status === "ng" || f.status === "warn")) return;
+    let a = f.i, b = f.j;
+    if (f.type === "weak"){ if (toks[b+1] && !toks[b].pause) b++; if (a > 0 && joined(a - 1)) a--; }
+    else if (f.type === "omit" && toks[b+1] && joined(b)) b++;
+    else if (f.type === "stop" || f.stop) for (let n = 0; n < 2 && weak.has(b) && toks[b+1] && !toks[b].pause; n++) b++;      // "way to learn", not "way to"
+    const phon = i => ([refMap && refMap[i], map[i]].map(w => w && w.phon || []).find(p => p.length) || []).map(q => q.p);
+    const words = toks.slice(a, b + 1).map((t, n) => ({n: t.n, weak: weak.has(a + n), phon: phon(a + n)}));
+    const say = f.type === "reduce" ? f.reading : Kana ? Kana.say(words) : null;      // no Kana: an older page still in the cache
+    f.a = a; f.b = b; f.chunk = toks.slice(a, b + 1).map(t => t.raw).join(" ").replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, "");
+    if (say) f.say = say;
+  });
+}
+const HOW = {
+  link: "前の語の終わりの音を、次の語の頭にくっつける", flap: "t を「ト」と言わず、舌で軽くはじく「ラ行」にする", hdrop: "h は言わずに、前の語とくっつける",
+  double: "同じ音は1回だけ。間をあけずに次の語へ", tyou: "t と you を混ぜて「チュ」にする", dyou: "d と you を混ぜて「ジュ」にする",
+  weak: "はっきり言わず、次の語のおまけのように小さく短く", reduce: "1語ずつ言わず、ひとまとまりで短く",
+  tone: "この語だけ高く長く。前後の語は低く短く", stop: "途中で息を切らず、ひと息で言う", insert: "言い直さずに、そのまま最後まで言い切る"
+};
+/* {how: what to change in the mouth, drill: how to practise it} for one finding */
+function howTo(f) {
+  const it = f.say ? `「${f.say}」` : f.chunk ? `「${f.chunk}」` : "この部分", drill = `${it}を5回 → 文全体を1回`;
+  if (f.type === "pron") return {how: f.tip || "お手本をよく聞いてまねする", drill: "単語だけをお手本のあとに3回 → 文の中で1回"};
+  if (f.type === "omit" || f.gone) return f.cause === "late" ? {how: "ここより前で遅れ始めています。言えない語があっても止まらず、お手本について行く", drill: "スピードを0.1×下げて、この文だけ3回"}
+    : {how: `お手本では${it}のように聞こえます。まず、その音が入っている所を聞き取る`, drill: `お手本を3回聞く → ${it}とまねする → 文全体を1回`};
+  if (f.type === "insert") return {how: HOW.insert, drill: "0.1×遅くして、まちがえても止まらずに3回"};
+  return {how: (f.stop ? HOW.stop + "。" : "") + (HOW[f.type] || f.tip || ""), drill};
+}
+/* The few places worth fixing first: the worst one of each kind that focus() chose, then the next ones of those kinds, up to 3.
+   Returns [{k, f, key}]; places that share words are shown once. */
+function picks(sentences, chosen, max) {
+  const over = f => typeof f.metric !== "number" || typeof f.target !== "number" ? 0 : f.better === "lower" ? f.metric / Math.max(f.target, 0.05) : (f.target - f.metric) / Math.max(Math.abs(f.target), 1);
+  const kinds = (chosen || []).filter(c => c.key !== "pace").map(c => {
+    const again = new Set((c.items || []).filter(x => x.again).map(x => `${x.k}|${x.label}`)), list = [];
+    sentences.forEach((s, k) => s.findings.forEach(f => { if ((f.status === "ng" || f.status === "warn") && focusKey(f) === c.key) list.push({k, f, key: c.key, again: again.has(`${k}|${f.label}`)}); }));
+    return list.sort((x, y) => y.again - x.again || (y.f.status === "ng") - (x.f.status === "ng") || over(y.f) - over(x.f));
+  });
+  const out = [], room = (max || 3) - ((chosen || []).some(c => c.key === "pace") ? 1 : 0), from = f => f.a == null ? f.i : f.a, to = f => f.b == null ? f.j : f.b;
+  for (let n = 0; out.length < room && kinds.some(l => l.length > n); n++) kinds.forEach(l => {
+    const p = l[n]; if (!p || out.length >= room || out.some(q => q.k === p.k && p.f.i >= 0 && q.f.i >= 0 && from(p.f) <= to(q.f) && from(q.f) <= to(p.f))) return;
+    out.push(p);
+  });
+  return out;
 }
 
 /* ---------- intonation, word by word ---------- */
@@ -535,6 +589,6 @@ function focus(sentences, often) {
       items: g.items.sort((a, b) => b.again - a.again || b.ng - a.ng).slice(0, 4).map(({k, label, again}) => ({k, label, again}))}));
 }
 
-const api = {focus, follow, good, judgeTone, liveliness, norm, tokenize, annotate, parseAzure, align, judgeSentence, phTip, WEAK, addLevels, compactRef};
+const api = {focus, picks, howTo, follow, good, judgeTone, liveliness, norm, tokenize, annotate, parseAzure, align, judgeSentence, phTip, WEAK, addLevels, compactRef};
 if (typeof module !== "undefined" && module.exports) module.exports = api; else root.Coach = api;
 })(typeof window !== "undefined" ? window : globalThis);

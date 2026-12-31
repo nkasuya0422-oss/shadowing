@@ -159,6 +159,15 @@ audio{width:100%;height:40px}
 .hist button{font:inherit;color:var(--accent);background:none;border:0;padding:0;text-align:left}
 .hist .s{font-weight:700;font-variant-numeric:tabular-nums}
 .err{color:var(--miss);font-size:.85rem}
+.pick{display:flex;flex-direction:column;gap:6px;background:var(--surface);border-radius:10px;padding:12px}
+.pick .fh{align-items:center;flex-wrap:wrap} .pick .fh .btn{margin-left:auto}
+.pick .cx{font-size:.95rem;color:var(--muted);line-height:1.5} .pick .cx mark{background:none;color:var(--ink);font-weight:800;border-bottom:2px solid var(--accent)}
+.kana{font-size:1.35rem;font-weight:800;line-height:1.35;letter-spacing:.02em} .kana small{font-size:.62em;font-weight:700;color:var(--muted)}
+.finds .kana{font-size:1rem} .finds .kana .sub{font-weight:400;letter-spacing:0;margin-right:4px} .pick dl{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;margin:0;font-size:.9rem} .pick dt{font-weight:700;color:var(--accent);white-space:nowrap} .pick dd{margin:0}
+.pick dd small,.finds .tp small{font-size:.75em}
+.more>summary{list-style:none;cursor:pointer;text-align:center;font-weight:700;color:var(--accent);border:1.5px solid var(--accent);border-radius:12px;padding:11px} .more>summary::-webkit-details-marker{display:none}
+.more .arr::after{content:" ▾"} .more[open] .arr::after{content:" ▴"} .more>summary .sub{display:block;font-weight:400}
+.more>.in{display:flex;flex-direction:column;gap:12px;padding-top:12px}
 .pitch{display:none} .pitch.on,.showall .pitch{display:block} .pitch svg{display:block;width:100%;height:auto}
 .pitch{--pm:#2a55c4;--ps:#d2691e} @media (prefers-color-scheme: dark){.pitch{--pm:#4f7be6;--ps:#cf7230}}
 .plg{display:flex;gap:14px;align-items:center} .plg i{display:inline-block;width:16px;height:2px;margin-right:5px;vertical-align:middle}
@@ -362,6 +371,7 @@ audio{width:100%;height:40px}
   <span class="status" id="status">待機中</span>
 </div></div>
 
+<script src="kana.js"></script>
 <script src="coach.js"></script>
 <script src="material.js"></script>
 <script src="app.js"></script>
