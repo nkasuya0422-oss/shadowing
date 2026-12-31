@@ -19,8 +19,6 @@ function tokenize(sentence) {
   return out;
 }
 
-const Kana = typeof module !== "undefined" && module.exports ? require("./kana.js") : root.Kana;
-
 /* ---------- sound-change rules ---------- */
 const VOWEL = /^[aeiou]/;
 const startsVowelSound = w => {
@@ -405,18 +403,18 @@ function judgeSentence(sentence, az, rate, ref) {
   if (tone) findings.push(...tone.findings);
   if (!(tone && tone.findings.length) && mono >= Math.max(2, az.words.length / 3)) findings.push({type:"tone", i:-1, j:-1, label:"抑揚", status:"warn", msg:"抑揚が平坦です", tip:"大事な語（名詞・動詞）を高く長く、それ以外を低く短く"});
 
-  addSay(toks, marks, map, R && R.map, findings);
+  addChunk(toks, marks, findings);
   const order = {ng:0, warn:1, ok:2, info:3};
   findings.sort((a, b) => order[a.status] - order[b.status] || a.i - b.i);
   // how far each word is behind the model, on each one's own clock; follow() lines the clocks up
+  const times = m => toks.map((t, i) => said(m[i]) ? [+m[i].off.toFixed(2), +(m[i].off + m[i].dur).toFixed(2)] : null);
   const lags = R ? toks.map((t, i) => said(map[i]) && said(R.map[i]) ? +(map[i].off - R.map[i].off).toFixed(2) : null) : null;
-  return {toks, marks, map, findings, scores: az.scores, byModel: !!R, tempo: R ? +R.tempo.toFixed(2) : null, lags, pitch: tone ? tone.pitch : null};
+  return {toks, marks, map, findings, scores: az.scores, byModel: !!R, mt: R ? times(R.map) : null, ut: times(map), tempo: R ? +R.tempo.toFixed(2) : null, lags, pitch: tone ? tone.pitch : null};
 }
 
 /* ---------- what to say instead ---------- */
-/* Adds to each finding the words to practise as one piece (chunk) and how they sound in katakana (say).
-   The phonemes are the ones Azure expected for each word, so nothing more has to be asked of it. */
-function addSay(toks, marks, map, refMap, findings) {
+/* Adds to each finding the words to practise as one piece: a–b are token indexes, chunk is their text. */
+function addChunk(toks, marks, findings) {
   const weak = new Set(marks.filter(m => m.type === "weak").map(m => m.i));
   const joined = i => marks.some(m => m.j === i + 1 && m.i === i && !/^(weak|reduce)$/.test(m.type));      // word i runs into the next one
   findings.forEach(f => {
@@ -425,12 +423,30 @@ function addSay(toks, marks, map, refMap, findings) {
     if (f.type === "weak"){ if (toks[b+1] && !toks[b].pause) b++; if (a > 0 && joined(a - 1)) a--; }
     else if (f.type === "omit" && toks[b+1] && joined(b)) b++;
     else if (f.type === "stop" || f.stop) for (let n = 0; n < 2 && weak.has(b) && toks[b+1] && !toks[b].pause; n++) b++;      // "way to learn", not "way to"
-    const phon = i => ([refMap && refMap[i], map[i]].map(w => w && w.phon || []).find(p => p.length) || []).map(q => q.p);
-    const words = toks.slice(a, b + 1).map((t, n) => ({n: t.n, weak: weak.has(a + n), phon: phon(a + n)}));
-    const say = f.type === "reduce" ? f.reading : Kana ? Kana.say(words) : null;      // no Kana: an older page still in the cache
-    f.a = a; f.b = b; f.chunk = toks.slice(a, b + 1).map(t => t.raw).join(" ").replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, "");
-    if (say) f.say = say;
+    f.a = a; f.b = b; f.chunk = textOf(toks, a, b);
   });
+}
+const textOf = (toks, a, b) => toks.slice(a, b + 1).map(t => t.raw).join(" ").replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, "");
+/* Where to cut the sound for one finding, in seconds from the start of the sentence. s.mt and s.ut are the times of each word in
+   the model and in the learner's recording.
+   model, own: the place itself, with a word on each side when it was dropped or when the melody matters.
+   steps: the same place built up from its end ("the menu", "at the menu", "look at the menu"), from the model. */
+function pieces(s, f) {
+  if (!s.mt || f.i < 0) return null;
+  const t = tokenize(s.en), mt = s.mt, ut = s.ut || [], len = s.b - s.a, a0 = f.a == null ? f.i : f.a, b0 = f.b == null ? f.j : f.b;
+  const wide = f.type === "omit" || f.gone || f.type === "tone", a = wide ? Math.max(0, a0 - 1) : a0, b = wide ? Math.min(t.length - 1, b0 + 1) : b0;
+  const edge = (x, y) => [Math.max(0, +(x - 0.05).toFixed(3)), +(y + 0.1).toFixed(3)];
+  if (!mt[a] || !mt[b] || mt[b][1] <= mt[a][0]) return null;
+  let from = 0, to = len, own = null;                                     // a missing word: from the last one said to the next one said
+  if (ut[a]) from = ut[a][0]; else for (let i = a - 1; i >= 0; i--) if (ut[i]){ from = ut[i][1]; break; }
+  if (ut[b]) to = ut[b][1]; else for (let i = b + 1; i < ut.length; i++) if (ut[i]){ to = ut[i][0]; break; }
+  if (ut.some(Boolean) && to - from >= 0.1) own = edge(from, Math.min(to, from + 5, len - 0.1));
+  let x = a0, y = b0;
+  while (y - x < 3 && t[y+1] && !t[y].pause) y++;
+  while (y - x < 2 && x > 0 && !t[x-1].pause) x--;
+  const n = y - x, starts = n < 3 ? [y, y - 1, x] : [x + Math.round(n * 2 / 3), x + Math.round(n / 3), x];
+  const steps = mt[y] ? [...new Set(starts)].filter(i => i >= x && mt[i] && mt[i][0] < mt[y][1]).map(i => ({text: textOf(t, i, y), at: edge(mt[i][0], mt[y][1])})) : [];
+  return {model: edge(mt[a][0], mt[b][1]), own, steps: steps.length > 1 ? steps : null};
 }
 const HOW = {
   link: "前の語の終わりの音を、次の語の頭にくっつける", flap: "t を「ト」と言わず、舌で軽くはじく「ラ行」にする", hdrop: "h は言わずに、前の語とくっつける",
@@ -438,14 +454,15 @@ const HOW = {
   weak: "はっきり言わず、次の語のおまけのように小さく短く", reduce: "1語ずつ言わず、ひとまとまりで短く",
   tone: "この語だけ高く長く。前後の語は低く短く", stop: "途中で息を切らず、ひと息で言う", insert: "言い直さずに、そのまま最後まで言い切る"
 };
-/* {how: what to change in the mouth, drill: how to practise it} for one finding */
+/* {how: what to change in the mouth, drill: how to practise it, build: whether building it up from the end suits it} for one finding */
 function howTo(f) {
-  const it = f.say ? `「${f.say}」` : f.chunk ? `「${f.chunk}」` : "この部分", drill = `${it}を5回 → 文全体を1回`;
+  const drill = `${f.chunk ? `「${f.chunk}」` : "この部分"}を5回 → 文全体を1回`;
   if (f.type === "pron") return {how: f.tip || "お手本をよく聞いてまねする", drill: "単語だけをお手本のあとに3回 → 文の中で1回"};
   if (f.type === "omit" || f.gone) return f.cause === "late" ? {how: "ここより前で遅れ始めています。言えない語があっても止まらず、お手本について行く", drill: "スピードを0.1×下げて、この文だけ3回"}
-    : {how: `お手本では${it}のように聞こえます。まず、その音が入っている所を聞き取る`, drill: `お手本を3回聞く → ${it}とまねする → 文全体を1回`};
+    : {how: "まず、お手本のどこにこの語が入っているかを聞き取る。聞こえたら、その音のまま言う", drill, build: true};
   if (f.type === "insert") return {how: HOW.insert, drill: "0.1×遅くして、まちがえても止まらずに3回"};
-  return {how: (f.stop ? HOW.stop + "。" : "") + (HOW[f.type] || f.tip || ""), drill};
+  if (f.type === "tone") return {how: HOW.tone, drill: `${f.chunk ? `「${f.chunk}」` : "大事な語"}だけを高く3回 → 文全体を1回`};
+  return {build: true, how: (f.stop ? HOW.stop + "。" : "") + (HOW[f.type] || f.tip || ""), drill};
 }
 /* The few places worth fixing first: the worst one of each kind that focus() chose, then the next ones of those kinds, up to 3.
    Returns [{k, f, key}]; places that share words are shown once. */
@@ -589,6 +606,6 @@ function focus(sentences, often) {
       items: g.items.sort((a, b) => b.again - a.again || b.ng - a.ng).slice(0, 4).map(({k, label, again}) => ({k, label, again}))}));
 }
 
-const api = {focus, picks, howTo, follow, good, judgeTone, liveliness, norm, tokenize, annotate, parseAzure, align, judgeSentence, phTip, WEAK, addLevels, compactRef};
+const api = {focus, picks, howTo, pieces, follow, good, judgeTone, liveliness, norm, tokenize, annotate, parseAzure, align, judgeSentence, phTip, WEAK, addLevels, compactRef};
 if (typeof module !== "undefined" && module.exports) module.exports = api; else root.Coach = api;
 })(typeof window !== "undefined" ? window : globalThis);

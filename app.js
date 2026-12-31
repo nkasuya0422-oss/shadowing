@@ -60,6 +60,7 @@ function showTab(p){
   document.querySelector(".dock").hidden = p === "versant";
   if (p !== "practice") stopOne();
   if (p !== "src") stopCut();
+  if (p !== "report" && document.querySelector(".pick .playing")){ stopModel(); setAudioSession("auto"); }
   if (window.Versant){ if (p === "versant") window.Versant.show(); else if (showTab.last === "versant") window.Versant.cancel(); }
   showTab.last = p;
   window.scrollTo(0, 0);
@@ -476,6 +477,9 @@ async function playUrl(url, rate, onStart, alive){
   if (actx.state !== "running") throw new Error("play");
   const buf = await getBuf(url);
   if (alive && !alive()) return;
+  return playBuf(buf, rate, onStart);
+}
+function playBuf(buf, rate, onStart){
   return new Promise(res => {
     const src = actx.createBufferSource();
     src.buffer = buf; src.playbackRate.value = rate || 1;
@@ -1028,10 +1032,10 @@ async function submit(take){
       Coach.addLevels(clip, res.words); Material.addPitch(clip, res.words, 16000);
       prog(0.1 + 0.85 * (i + 0.5) / segs.length, `${i+1}/${segs.length}文目をお手本と比較中…`);
       const j = Coach.judgeSentence(g.text, res, take.rate, await modelRef(take, g.text, i));
-      out.push({en: g.text, ja: g.ja, a: g.a, b: g.b, scores: res.scores, heard: res.display, byModel: j.byModel, tempo: j.tempo, lags: j.lags, shift: g.shift, pitch: j.pitch,
+      out.push({en: g.text, ja: g.ja, a: g.a, b: g.b, scores: res.scores, heard: res.display, byModel: j.byModel, tempo: j.tempo, lags: j.lags, shift: g.shift, pitch: j.pitch, mt: j.mt, ut: j.ut,
         tok: j.map.map(w => w ? {acc: w.acc, err: w.err} : {acc: null, err: "Omission"}),
         findings: j.findings.map(f => ({type: f.type, i: f.i, j: f.j, status: f.status, label: f.label, msg: f.msg, tip: f.tip, ph: f.ph, like: f.like, stop: f.stop, gone: f.gone,
-          metric: typeof f.metric === "number" ? +f.metric.toFixed(2) : null, target: f.target, unit: f.unit, better: f.better, a: f.a, b: f.b, chunk: f.chunk, say: f.say}))});
+          metric: typeof f.metric === "number" ? +f.metric.toFixed(2) : null, target: f.target, unit: f.unit, better: f.better, a: f.a, b: f.b, chunk: f.chunk}))});
     }
     prog(1, "まとめ中…");
     const lag = Coach.follow(out);                                 // also explains dropped words, so before anything reads the findings
@@ -1039,6 +1043,7 @@ async function submit(take){
     const report = {id: take.id + "-" + Date.now(), date: new Date().toLocaleString("ja-JP", {month:"numeric", day:"numeric", hour:"2-digit", minute:"2-digit"}),
       title: take.script.title, rate: take.rate, sentences: out, total: totalScores(out), lag, good: Coach.good(out), lively: Coach.liveliness(out)};
     if (take.script.mat && !take.file) report.mat = take.script.mat;
+    else if (!take.file) report.voice = take.voice && take.voice.startsWith("az:") ? take.voice.slice(3) : AZ_VOICES[0][0];      // the voice the model was measured with
     report.progress = trackProgress(report, take.script);
     const often = new Set(report.progress.weak.map(w => w.id));
     report.focus = Coach.focus(out, (k, f) => often.has(issueId(k, f)));
@@ -1125,7 +1130,7 @@ function trackProgress(report, script){
     if (goneIssue(is, report.sentences)){ is.resolved = true; return; }
     const c = cur[id];
     let st = "ok", metric = null;
-    if (c){ st = c.status; metric = c.metric; is.target = c.target; is.unit = c.unit; if (c.say){ is.say = c.say; is.chunk = c.chunk; } }
+    if (c){ st = c.status; metric = c.metric; is.target = c.target; is.unit = c.unit; }
     else if (is.type === "pron" || is.type === "omit"){
       const tk = report.sentences[is.k] && report.sentences[is.k].tok[is.i];
       const good = tk && tk.err !== "Omission" && typeof tk.acc === "number" && tk.acc >= 70;
@@ -1148,7 +1153,7 @@ function trackProgress(report, script){
     if (f.status !== "ng" && f.status !== "warn") return;
     const is = t.issues[id];
     if (is && !is.resolved) return;
-    t.issues[id] = {type: f.type, label: f.label, k: f.k, i: f.i, tip: f.tip, chunk: f.chunk, say: f.say, unit: f.unit, target: f.target, streak: 1, okRun: 0, last: f.metric, first: report.date, resolved: false, hist: (is ? missesOf(is) : []).concat(1).slice(-6)};
+    t.issues[id] = {type: f.type, label: f.label, k: f.k, i: f.i, tip: f.tip, unit: f.unit, target: f.target, streak: 1, okRun: 0, last: f.metric, first: report.date, resolved: false, hist: (is ? missesOf(is) : []).concat(1).slice(-6)};
     weakSpot(id, t.issues[id]);
     out.fresh.push({label: f.label, k: f.k, again: !!is});
   });
@@ -1184,7 +1189,6 @@ function renderIssues(){
     if (weak) li.querySelector(".lb").insertAdjacentHTML("afterend", ' <span class="chip wk">苦手</span>');
     li.querySelector(".ms").textContent = (is.okRun ? "前回はできました。あと1回で克服" : weak ? `${triesText(is)}まちがい` : is.streak >= 2 ? `${is.streak}回連続` : is.last != null ? "" : "前回") + (is.last != null ? `${is.okRun || weak || is.streak >= 2 ? "・" : ""}前回 ${fmtMetric(is.last, is.unit)}` : "") + (is.target != null ? `（目標 ${fmtMetric(is.target, is.unit)}${atLeast(is.unit)}）` : "");
     li.querySelector(".tp").textContent = advice(is);
-    if (is.say) li.querySelector(".tp").insertAdjacentHTML("beforebegin", sayHTML(is));
     ul.appendChild(li);
   });
 }
@@ -1242,28 +1246,70 @@ function basis(r){
     (n < r.sentences.length ? `お手本を測れなかった${r.sentences.length - n}文は固定の目安です。` : "");
 }
 const ICON = {ng:"✗", warn:"△", ok:"✓", info:"i"};
-/* katakana from Kana.say: sounds without a vowel are drawn small */
-const kanaHTML = s => esc(s).replace(/‹(.*?)›/g, "<small>$1</small>");
-const sayHTML = f => `<div class="kana" lang="ja">${f.chunk && f.chunk !== f.label ? `<span class="sub" lang="en">${esc(f.chunk)}</span> ` : ""}${kanaHTML(f.say)}</div>`;
 /* the part everyone sees: what went well, and at most 3 places to fix, each with how to say it and how to practise */
 function picksHTML(r){
   const p = r.progress || {}, list = Coach.picks(r.sentences, r.focus), pace = (r.focus || []).find(f => f.key === "pace"); let h = "";
   if (r.good && r.good.length) h += `<div class="sub"><b class="okmsg">よかった点</b>　${r.good.map(g => `${g.k + 1}文目 ${esc(g.label)}`).join("、")}は、お手本に近く言えています。</div>`;
   if (p.fixed && p.fixed.length) h += `<div class="sub"><b class="okmsg">直った所</b>　前回の課題のうち${p.fixed.length}か所が直りました。</div>`;
   if (!list.length && !pace) return h + `<div class="focus"><h2>まず直す所</h2><div class="sub">大きな課題はありません。スピードを上げるか、英文を隠して挑戦しましょう。</div></div>`;
-  const cards = list.map(({k, f, key}) => {
-    const kind = {sound: "発音", pron: "発音", th: "発音", omit: "抜けた語", stop: "途中で止まる", link: f.type === "reduce" ? "短くなる音" : "つながる音", weak: "弱く読む語", tone: "抑揚"}[key], s = r.sentences[k], id = issueId(k, f), again = (p.weak || []).find(w => w.id === id) || (p.still || []).find(w => w.id === id && w.count >= 2);
+  const cards = list.map(({k, f, key}, n) => {
+    const kind = {sound: "発音", pron: "発音", th: "発音", omit: "抜けた語", stop: "途中で止まる", link: f.type === "reduce" ? "短くなる音" : "つながる音", weak: "弱く読む語", tone: "抑揚"}[key], s = r.sentences[k], id = issueId(k, f), cut = canCut(r) ? Coach.pieces(r.sentences[k], f) : null, again = (p.weak || []).find(w => w.id === id) || (p.still || []).find(w => w.id === id && w.count >= 2);
     const t = Coach.tokenize(s.en), a = f.a == null ? f.i : f.a, b = f.b == null ? f.j : f.b, c = Coach.howTo(f), part = (x, y) => esc(t.slice(x, y).map(w => w.raw).join(" "));
     const cx = a < 0 || !t[b] ? esc(s.en) : `${a > 4 ? "… " : ""}${part(Math.max(0, a - 4), a)} <mark>${part(a, b + 1)}</mark> ${part(b + 1, b + 5)}${b + 5 < t.length ? " …" : ""}`;
     return `<div class="pick"><div class="fh"><b>${k + 1}文目</b><span class="chip">${kind}</span>${again ? ` <span class="chip wk">${again.tries ? "苦手" : `${again.count}回連続`}</span>` : ""}<button class="btn ghost small" data-model="${k}">▶ お手本</button></div>
-      <div class="cx">${cx}</div>${f.say ? `<div class="kana" lang="ja">${kanaHTML(f.say)}</div>` : ""}<div class="sub">${esc(/秒/.test(f.msg) && f.type !== "omit" ? f.msg.replace(/。[^。]*$/, "") : f.msg)}</div>
-      <dl><dt>言い方</dt><dd>${kanaHTML(c.how)}</dd><dt>練習</dt><dd>${again ? esc(again.advice) : kanaHTML(c.drill)}</dd></dl></div>`;
+      <div class="cx">${cx}</div><div class="sub">${esc(/秒/.test(f.msg) && f.type !== "omit" ? f.msg.replace(/。[^。]*$/, "") : f.msg)}</div>
+      <dl><dt>言い方</dt><dd>${esc(c.how)}</dd><dt>練習</dt><dd>${esc(again ? again.advice : cut && cut.steps && c.build ? "「積み上げ練習」で、後ろから少しずつ伸ばして言う → 文全体を1回" : c.drill)}</dd></dl>
+      ${cut ? `<div class="row"><button class="btn small" data-part="hear" data-n="${n}">${takeAudio.get(r.id) && cut.own ? "聞き比べ" : "お手本のここだけ"}</button>${cut.steps ? `<button class="btn ghost small" data-part="build" data-n="${n}">積み上げ練習</button>` : ""}</div><div class="now sub" aria-live="polite" hidden></div>` : ""}</div>`;
   });
   if (pace) cards.push(`<div class="pick"><div class="fh"><b>全体</b><span class="chip">話す速さ</span></div><div class="sub">語の長さが、お手本の約${pace.pace.toFixed(1)}倍です。</div><dl><dt>練習</dt><dd>${esc(pace.how)}</dd></dl></div>`);
-  return h + `<div class="focus"><h2>まず直す${cards.length}か所</h2>${cards.join("")}<div class="sub">効果の大きい順に選びました。ここだけ意識して、もう一度録音すれば十分です。${list.some(x => x.f.say) ? "カタカナは近い音の目安です。小さい字は母音を付けず、最後はお手本の音に合わせてください。" : ""}</div></div>`;
+  return h + `<div class="focus"><h2>まず直す${cards.length}か所</h2>${cards.join("")}<div class="sub">効果の大きい順に選びました。ここだけ意識して、もう一度録音すれば十分です。</div></div>`;
+}
+let reportPlayer = null;                                           // plays the learner's own sentences in the report
+let ownBuf = {};                                                   // the newest recording, decoded: a long one takes over 10 MB, so only one is kept
+const getOwn = async url => { if (ownBuf.url !== url){ ownBuf = {}; const buf = await getBuf(url); bufCache.delete(url); ownBuf = {url, buf}; } return ownBuf.buf; };
+const canCut = r => !!(r.mat ? matOf(r.mat) : r.voice && az());
+/* Plays parts of the sound of one sentence. "hear": the place in the model, then the same place in the learner's recording.
+   "build": the place built up from its end, with a pause after each step to repeat it. Everything goes into one buffer, so that
+   nothing has to start by itself later (iPhone may refuse that). Pressing the button again stops it. */
+async function playParts(r, pick, kind, btn){
+  const was = btn.classList.contains("playing"); stopModel(); if (session) return;
+  if (was){ setAudioSession("auto"); return; }
+  if (repeating) stopRepeat();
+  if (reportPlayer) reportPlayer.pause();
+  setAudioSession("playback"); unlockAudio();
+  const token = playToken, live = () => token === playToken, s = r.sentences[pick.k], cut = Coach.pieces(s, pick.f), now = btn.closest(".pick").querySelector(".now"), timers = [];
+  const label = btn.textContent, say = t => { if (live()){ now.hidden = false; now.textContent = t; } };
+  btn.classList.add("playing"); btn.textContent = "■ 止める"; say("準備中");
+  try {
+    const buf = await getBuf(r.mat ? await matClip(r.mat, pick.k, r.rate) : await azClip(s.en, r.voice, r.rate)), sr = buf.sampleRate;
+    const part = (b, [x, y], from) => { const d = b.getChannelData(0).slice(Math.max(0, Math.round((x + from) * sr)), Math.round((y + from) * sr)), F = Math.min(Math.round(sr * 0.012), d.length >> 1); for (let i = 0; i < F; i++){ d[i] *= i / F; d[d.length - 1 - i] *= i / F; } return d; };
+    const seq = [];                                                // {x: samples, wait: seconds of silence after it, text, then: text for the silence}
+    if (kind === "build"){
+      const st = cut.steps, last = st[st.length - 1];
+      st.concat(last).forEach((q, n) => { const x = part(buf, q.at, 0); seq.push({x, wait: x.length / sr * 1.3 + 0.7, text: `聞く（${n + 1}/${st.length + 1}）　${q.text}`, then: `まねして言う　${q.text}`}); });
+    } else {
+      const x = part(buf, cut.model, 0), url = takeAudio.get(r.id); seq.push({x, wait: 0.4, text: "お手本"});
+      if (url && cut.own){
+        const y = part(await getOwn(url), cut.own, s.a), rms = d => Math.sqrt(d.reduce((e, v) => e + v * v, 0) / Math.max(1, d.length)), top = y.reduce((e, v) => Math.max(e, Math.abs(v)), 1e-4);
+        const g = Math.min(8, 0.95 / top, rms(x) / Math.max(rms(y), 1e-4)); for (let i = 0; i < y.length; i++) y[i] *= g;      // as loud as the model
+        seq.push({x: y, wait: 0.1, text: "自分"});
+      }
+    }
+    if (actx.state !== "running"){ try { await actx.resume(); } catch(e){} }
+    if (actx.state !== "running") throw new Error("play");
+    if (!live()) return;
+    const total = seq.reduce((n, q) => n + q.x.length + Math.round(q.wait * sr), 0), out = actx.createBuffer(1, total, sr), d = out.getChannelData(0); let at = 0;
+    const cues = seq.flatMap(q => { const a = at / sr, b = a + q.x.length / sr; d.set(q.x, at); at += q.x.length + Math.round(q.wait * sr); return q.then ? [[a, q.text], [b, q.then]] : [[a, q.text]]; });
+    await playBuf(out, 1, () => cues.forEach(([t, text]) => timers.push(setTimeout(() => say(text), t * 1000))));
+  } catch(e){ if (live()) azError(e); }
+  finally {
+    timers.forEach(clearTimeout); btn.classList.remove("playing"); btn.textContent = label; now.hidden = true;
+    if (live() && !session) setAudioSession("auto");
+  }
 }
 async function playModelOf(r, k){
   stopModel(); unlockAudio();
+  if (reportPlayer) reportPlayer.pause();
   try {
     const v = $("voice").value, s = r.sentences[k];
     if (r.mat) await playUrl(await matClip(r.mat, k, r.rate), 0);
@@ -1283,12 +1329,13 @@ function renderReport(r){
     <div class="sub">赤い ‿ はつながっていない所、色の付いた語は発音が崩れた語です。</div>
     <div class="sub">${basis(r)}</div>
     <label class="toggle"><input type="checkbox" id="showAll"> できている所も表示</label>${focusHTML(r)}${progressHTML(r.progress)}</div></details>`);
-  const more = card.querySelector(".more .in");
+  const more = card.querySelector(".more .in"), list = Coach.picks(r.sentences, r.focus);
+  card.querySelectorAll("[data-part]").forEach(b => b.addEventListener("click", () => playParts(r, list[Number(b.dataset.n)], b.dataset.part, b)));
   card.querySelectorAll("[data-model]").forEach(b => b.addEventListener("click", () => playModelOf(r, Number(b.dataset.model))));
   if (r.round) renderReportRound(r);
   const audioUrl = takeAudio.get(r.id);
-  let player = null;
-  if (audioUrl){ player = new Audio(audioUrl); }
+  if (reportPlayer) reportPlayer.pause();
+  const player = reportPlayer = audioUrl ? new Audio(audioUrl) : null;
   r.sentences.forEach((s, k) => {
     const sec = document.createElement("div"); sec.className = "rsent";
     const markStatus = {}; s.findings.forEach(f => { if (f.i >= 0) markStatus[`${f.i}-${f.j}`] = f.status; });
@@ -1296,7 +1343,7 @@ function renderReport(r){
     sec.innerHTML = `<div class="hd"><span class="no">${String(k+1).padStart(2,"0")}・${sc}点</span><span class="row"></span></div>`;
     if (player){
       const b = document.createElement("button"); b.className = "btn ghost small"; b.textContent = "▶ 自分の声";
-      b.addEventListener("click", () => { player.pause(); player.currentTime = s.a; player.play().catch(() => {}); const stopAt = s.b; player.ontimeupdate = () => { if (player.currentTime >= stopAt) player.pause(); }; });
+      b.addEventListener("click", () => { stopModel(); player.pause(); player.currentTime = s.a; player.play().catch(() => {}); const stopAt = s.b; player.ontimeupdate = () => { if (player.currentTime >= stopAt) player.pause(); }; });
       sec.querySelector(".hd .row").appendChild(b);
     }
     const sb = document.createElement("button"); sb.className = "btn ghost small"; sb.textContent = "▶ お手本";
@@ -1311,7 +1358,6 @@ function renderReport(r){
       li.innerHTML = `<span class="ic">${ICON[f.status]}</span><span><span class="lb"></span> <span class="ms"></span><div class="tp"></div></span>`;
       li.querySelector(".lb").textContent = f.label; li.querySelector(".ms").textContent = f.msg;
       li.querySelector(".tp").textContent = f.status === "ok" ? "" : f.tip || "";
-      if (f.say) li.querySelector(".tp").insertAdjacentHTML("beforebegin", sayHTML(f));
       if (r.progress && (r.progress.weak || []).some(w => w.id === issueId(k, f))) li.querySelector(".lb").insertAdjacentHTML("afterend", ' <span class="chip wk">苦手</span>');
       ul.appendChild(li);
     });
@@ -1337,7 +1383,7 @@ function renderReport(r){
 
 function claudePrompt(r){
   const lines = r.sentences.map((s, k) => {
-    const f = s.findings.filter(x => x.status !== "ok").map(x => `  - [${x.status}] ${x.label}: ${x.msg}${x.unit === "半音" && s.pitch ? `（お手本 ${fmtMetric(s.pitch.m[x.i], "半音")}、自分 ${fmtMetric(x.metric, "半音")}）` : ""}${x.say ? `【カタカナの目安「${x.chunk}」→「${Kana.plain(x.say)}」】` : ""}`).join("\n");
+    const f = s.findings.filter(x => x.status !== "ok").map(x => `  - [${x.status}] ${x.label}: ${x.msg}${x.unit === "半音" && s.pitch ? `（お手本 ${fmtMetric(s.pitch.m[x.i], "半音")}、自分 ${fmtMetric(x.metric, "半音")}）` : ""}`).join("\n");
     return `${k+1}. ${s.en}\n  スコア: ${s.scores ? Math.round(s.scores.pron) : "–"} / 聞き取り: ${s.heard || "-"}\n${f || "  - 問題なし"}`;
   }).join("\n");
   return `英語のシャドーイングの発音評価結果です（Azureの発音評価による実測）。日本人学習者向けに、カタカナや口の動きなど感覚的にわかる言葉で、優先度の高い順に3〜5つ、具体的な直し方と練習法を教えてください。リンキング・弱形・脱落など音の変化に特に注目してください。
