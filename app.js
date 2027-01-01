@@ -58,7 +58,7 @@ function showTab(p){
   document.querySelectorAll(".tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.p === p)));
   ["src","practice","report","versant","settings"].forEach(k => $("p-"+k).hidden = k !== p);
   document.querySelector(".dock").hidden = p === "versant";
-  if (p !== "practice"){ stopOne(); recDone(); }
+  if (p !== "practice"){ stopOne(); hushTakes(); recDone(); }
   if (p !== "src") stopCut();
   if (p !== "report" && document.querySelector(".pick .playing")){ stopModel(); setAudioSession("auto"); }
   if (window.Versant){ if (p === "versant") window.Versant.show(); else if (showTab.last === "versant") window.Versant.cancel(); }
@@ -529,6 +529,7 @@ $("previewBtn").addEventListener("click", async () => {
 /* ---------- recording (own voice only) ---------- */
 let session = null, micStream = null, wakeLock = null;
 const takes = [];
+let overlaid = null;                                   // {a}: the recording now playing together with the model
 function pickMime(){
   if (!window.MediaRecorder) return null;
   for (const t of ["audio/mp4", "audio/webm;codecs=opus", "audio/webm", "audio/aac"])
@@ -621,17 +622,17 @@ async function finishSession(){
   if (!s.chunks.length){ toast("録音できませんでした。マイクの許可を確認してください。"); return; }
   if (s.starts.length === s.script.sentences.length) practised(s.script);       // recorded to the last sentence
   const blob = new Blob(s.chunks, {type: s.chunks[0].type || "audio/mp4"});
-  const heard = await listenable(blob), url = URL.createObjectURL(heard.blob);
-  takes.unshift({id: Date.now(), blob, url, starts: s.starts, end: s.end, script: s.script, rate: s.rate, file: s.file, modelUrl: s.modelUrl, voice: s.voice, mic: s.mic, phoneMic: s.phoneMic, top: heard.top,
+  const heard = await listenable(blob), url = URL.createObjectURL(heard.blob), sec = heard.sec || s.end;
+  takes.unshift({id: Date.now(), blob, url, starts: s.starts, end: s.end, script: s.script, rate: s.rate, file: s.file, modelUrl: s.modelUrl, voice: s.voice, mic: s.mic, phoneMic: s.phoneMic, top: heard.top, sec,
     when: new Date().toLocaleTimeString("ja-JP", {hour:"2-digit", minute:"2-digit"})});
   while (takes.length > 5){ const t = takes.pop(); URL.revokeObjectURL(t.url); }
   renderTakes();
-  recDone(s.end);
+  recDone(sec);
 }
 /* After a recording the page stays where it is; the bar at the bottom says so and offers the way to the recordings. No argument = hide it. */
 function recDone(sec){
-  const on = typeof sec === "number", t = Math.round(sec || 0);
-  if (on) $("recDoneText").textContent = `録音できました（${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}）`;
+  const on = typeof sec === "number";
+  if (on) $("recDoneText").textContent = `録音できました（${clock(sec)}）`;
   $("recDone").hidden = !on; document.querySelector(".wrap").classList.toggle("done", on);
 }
 $("recDoneGo").addEventListener("click", () => {
@@ -648,7 +649,7 @@ function setRecUI(on){
   $("script").classList.toggle("busy", on);
 }
 $("recBtn").addEventListener("click", () => {
-  stopOne(); stopCut();
+  stopOne(); stopCut(); hushTakes();
   if (mode === "repeat"){ if (repeating) stopRepeat(); else { unlockRepeatAudio(); unlockAudio(); startRepeat(); } return; }
   if (session) finishSession(); else { setAudioSession("play-and-record"); unlockAudio(); startSession(); }
 });
@@ -660,7 +661,7 @@ const oneScope = () => repOnly || $("repScope").value === "one";
 function setMode(m){
   if (session || repeating) return;
   mode = m; store.set("mode", m);
-  if (m !== "record") recDone();
+  if (m !== "record"){ recDone(); hushTakes(); }
   document.querySelectorAll("#modeSeg button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.m === m)));
   $("repeatOpts").hidden = m !== "repeat";
   $("recOpts").hidden = m === "repeat";
@@ -869,27 +870,83 @@ function azError(e){
   else if (/tts|Failed to fetch|Load failed|NetworkError/.test(m)) alertInline("Azureに接続できませんでした。通信状況と、設定タブのキー・リージョンを確認してください。");
 }
 
+const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+function endOverlay(){ if (overlaid){ overlaid = null; stopModel(); mark(-1); } }
+/* Silence the recordings, except the one given. */
+function hushTakes(keep){
+  document.querySelectorAll("#takes audio").forEach(a => { if (a !== keep) a.pause(); });
+  if (overlaid && overlaid.a !== keep) endOverlay();
+}
+const KEYS = {
+  play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5v17L21 12z" fill="currentColor"/></svg>',
+  pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h5v16H5zM14 4h5v16h-5z" fill="currentColor"/></svg>',
+  skip: n => `<svg viewBox="0 0 40 40" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"${n > 0 ? ' transform="matrix(-1 0 0 1 40 0)"' : ""}><path d="M13 7.7A15 15 0 1 1 6 16.5"/><path d="M15.6 2.4L12.4 8L18 11"/></g><text x="20" y="27.5" text-anchor="middle" font-size="15" font-weight="800" fill="currentColor">${Math.abs(n)}</text></svg>`
+};
+/* Player for one recording: a bar to drag, and buttons that jump 3 or 5 seconds without stopping the sound.
+   The bar takes the finger itself, because Safari's own slider only moves when its knob is hit. */
+function takePlayer(t, name){
+  const el = document.createElement("div"); el.className = "pl";
+  const skip = n => `<button data-s="${n}" aria-label="${Math.abs(n)}秒${n < 0 ? "戻る" : "進む"}">${KEYS.skip(n)}</button>`;
+  el.innerHTML = `<audio playsinline preload="metadata"></audio>
+    <div><div class="bar"><input type="range" min="0" step="0.1" value="0"></div><div class="tm"><span></span><span></span></div></div>
+    <div class="bt">${skip(-5)}${skip(-3)}<button class="go"></button>${skip(3)}${skip(5)}</div>`;
+  const a = el.querySelector("audio"), bar = el.querySelector(".bar"), knob = el.querySelector("input"), go = el.querySelector(".go"), [pos, all] = el.querySelectorAll(".tm span");
+  const len = () => isFinite(a.duration) && a.duration > 0 ? a.duration : t.sec;
+  let drag = null, grip = 0, want = null;              // want: a place asked for before the browser has opened the file
+  const now = () => drag != null ? drag : want != null ? want : a.currentTime;
+  const show = () => {
+    const n = len(), s = Math.min(now(), n);
+    knob.max = n; knob.value = s; knob.style.setProperty("--p", n ? s / n : 0); knob.setAttribute("aria-valuetext", clock(s));
+    pos.textContent = clock(s); all.textContent = clock(n);
+    const on = !a.paused; if (go.dataset.on !== String(on)){ go.dataset.on = on; go.innerHTML = on ? KEYS.pause : KEYS.play; go.setAttribute("aria-label", on ? "止める" : "再生"); }
+  };
+  const seek = s => { s = Math.max(0, Math.min(len(), s)); if (a.readyState) a.currentTime = s; else want = s; show(); };
+  const jump = s => { endOverlay(); seek(s); };        // moved by hand: the model can no longer be in step
+  knob.setAttribute("aria-label", `${name}の再生位置`);
+  a.addEventListener("loadedmetadata", () => { if (want != null){ a.currentTime = want; want = null; } show(); });
+  a.addEventListener("play", () => hushTakes(a));
+  ["timeupdate", "play", "pause", "ended", "seeked", "durationchange"].forEach(e => a.addEventListener(e, show));
+  a.src = t.url;
+  go.addEventListener("click", () => { endOverlay(); if (a.paused) a.play().catch(() => {}); else a.pause(); });
+  el.querySelectorAll("[data-s]").forEach(b => b.addEventListener("click", () => jump(now() + Number(b.dataset.s))));
+  knob.addEventListener("input", () => jump(Number(knob.value)));                                // keyboard and VoiceOver
+  const under = e => { const b = bar.getBoundingClientRect(); return len() * Math.max(0, Math.min(1, (e.clientX - grip - b.left - 12) / (b.width - 24))); };
+  bar.addEventListener("pointerdown", e => {
+    if (!e.isPrimary || e.button) return;
+    const b = bar.getBoundingClientRect(), off = e.clientX - (b.left + 12 + (b.width - 24) * (now() / len() || 0));
+    grip = Math.abs(off) < 22 ? off : 0;               // taking hold of the knob does not move it
+    drag = under(e); try { bar.setPointerCapture(e.pointerId); } catch(_){} show();
+  });
+  bar.addEventListener("pointermove", e => { if (drag != null && e.isPrimary){ drag = under(e); show(); } });
+  bar.addEventListener("pointerup", e => { if (drag != null && e.isPrimary){ const s = drag; drag = null; jump(s); } });
+  bar.addEventListener("pointercancel", () => { drag = null; show(); });                       // it was a scroll
+  show();
+  return {el, a, seek};
+}
 function renderTakes(){
   $("takesCard").hidden = !takes.length || mode !== "record";
   const box = $("takes"); box.innerHTML = "";
   takes.forEach((t, k) => {
     const d = document.createElement("div"); d.className = "take";
-    d.innerHTML = `<div class="hd"><b></b><span class="sub"></span></div><audio controls playsinline preload="metadata"></audio>
+    d.innerHTML = `<div class="hd"><b></b><span class="sub"></span></div>
       <div class="row"><button class="btn small" data-a="submit">提出して添削</button><button class="btn ghost small" data-a="overlay">お手本と重ねて聞く</button></div>`;
-    d.querySelector("b").textContent = `録音 ${takes.length - k}`;
+    const name = `録音 ${takes.length - k}`, pl = takePlayer(t, name);
+    d.querySelector("b").textContent = name; d.querySelector(".hd").after(pl.el);
     d.querySelector(".sub").textContent = `${t.when}・${t.script.title}・${t.rate.toFixed(2)}×`;
     const muffled = t.top != null && t.top < 10;                   // call-quality Bluetooth ends at 4 or 8 kHz
     const q = document.createElement("div"); q.className = muffled && t.phoneMic ? "err" : "sub";
     q.textContent = [t.mic ? `マイク：${t.mic}` : "", t.top == null ? "" : `音質：${muffled ? "こもり気味" : "良い"}（約${t.top}kHzまで）`].filter(Boolean).join("・") +
       (muffled && t.phoneMic ? "。イヤホンのマイクで録れた可能性があります。" : "");
     if (q.textContent) d.querySelector(".hd").after(q);
-    d.querySelector("audio").src = t.url;
     d.querySelector('[data-a="submit"]').addEventListener("click", () => submit(t));
     d.querySelector('[data-a="overlay"]').addEventListener("click", async () => {
       if (session) return;
-      const a = d.querySelector("audio"); stopOne(); stopModel(); unlockAudio();
-      a.currentTime = 0; a.play().catch(() => {});          // own voice starts now (the take began 0.6 s before the model)
-      await wait(600); await playModel(mark).catch(() => {}); mark(-1);
+      const a = pl.a; stopOne(); hushTakes(); stopModel(); unlockAudio();
+      const run = overlaid = {a}, token = playToken;
+      pl.seek(0); a.play().catch(() => {});                 // own voice starts now (the take began 0.6 s before the model)
+      await wait(600);
+      if (overlaid === run && token === playToken) await playModel(mark).catch(() => {});
+      if (overlaid === run){ overlaid = null; mark(-1); }
     });
     box.appendChild(d);
   });
@@ -920,7 +977,7 @@ async function listenable(blob){
     if (buf.numberOfChannels > 1 && level(buf.getChannelData(1)) > level(x)) x = buf.getChannelData(1);
     let loud = x; try { loud = normalizeLevel(x); } catch(e){}      // nothing but silence: leave it
     let top = null; try { top = Material.voiceTop(x, buf.sampleRate); } catch(e){}
-    return {blob: buf.numberOfChannels < 2 && loud === x ? blob : wav(loud, buf.sampleRate), top};
+    return {blob: wav(loud, buf.sampleRate), top, sec: buf.duration};         // always a WAV: a file straight from the recorder may not know its own length, and then cannot be dragged
   } catch(e){ return {blob, top: null}; }                                      // the recording itself matters more than how it plays
 }
 function wav(samples, sr = 16000){
