@@ -58,7 +58,7 @@ function showTab(p){
   document.querySelectorAll(".tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.p === p)));
   ["src","practice","report","versant","settings"].forEach(k => $("p-"+k).hidden = k !== p);
   document.querySelector(".dock").hidden = p === "versant";
-  if (p !== "practice") stopOne();
+  if (p !== "practice"){ stopOne(); recDone(); }
   if (p !== "src") stopCut();
   if (p !== "report" && document.querySelector(".pick .playing")){ stopModel(); setAudioSession("auto"); }
   if (window.Versant){ if (p === "versant") window.Versant.show(); else if (showTab.last === "versant") window.Versant.cancel(); }
@@ -576,7 +576,7 @@ $("micPick").addEventListener("change", e => store.set("micPick", e.target.value
 
 async function startSession(){
   if (session) return;
-  stopModel(); previewing = false;
+  stopModel(); previewing = false; recDone();
   $("recBtn").disabled = true;
   try { $("status").textContent = "準備中"; await prepareModel(); }
   catch(e){ $("recBtn").disabled = false; $("status").textContent = "待機中"; azError(e); return; }
@@ -626,8 +626,20 @@ async function finishSession(){
     when: new Date().toLocaleTimeString("ja-JP", {hour:"2-digit", minute:"2-digit"})});
   while (takes.length > 5){ const t = takes.pop(); URL.revokeObjectURL(t.url); }
   renderTakes();
-  setTimeout(() => $("takesCard").scrollIntoView({behavior:"smooth", block:"start"}), 50);
+  recDone(s.end);
 }
+/* After a recording the page stays where it is; the bar at the bottom says so and offers the way to the recordings. No argument = hide it. */
+function recDone(sec){
+  const on = typeof sec === "number", t = Math.round(sec || 0);
+  if (on) $("recDoneText").textContent = `録音できました（${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}）`;
+  $("recDone").hidden = !on; document.querySelector(".wrap").classList.toggle("done", on);
+}
+$("recDoneGo").addEventListener("click", () => {
+  recDone();
+  if ($("p-practice").hidden) showTab("practice");
+  if (mode !== "record") setMode("record");
+  $("takesCard").scrollIntoView({behavior:"smooth", block:"start"});
+});
 function setRecUI(on){
   $("recBtn").classList.toggle("on", on);
   $("recLabel").textContent = on ? "停止" : "シャドーイング開始";
@@ -648,6 +660,7 @@ const oneScope = () => repOnly || $("repScope").value === "one";
 function setMode(m){
   if (session || repeating) return;
   mode = m; store.set("mode", m);
+  if (m !== "record") recDone();
   document.querySelectorAll("#modeSeg button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.m === m)));
   $("repeatOpts").hidden = m !== "repeat";
   $("recOpts").hidden = m === "repeat";
