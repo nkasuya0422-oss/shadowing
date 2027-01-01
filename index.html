@@ -140,6 +140,12 @@ audio{width:100%;height:40px}
 .pl .bt svg{width:38px;height:38px}
 .pl .bt .go{flex:none;width:60px;height:60px;margin:0 6px;border-radius:50%;background:var(--accent);color:var(--accent-ink)}
 .pl .bt .go svg{width:24px;height:24px}
+/* in the bottom bar: the times stand beside the bar, to leave room for the text */
+#repPlayer{max-width:640px;margin:-4px auto 8px}
+.pl.slim{gap:0} .pl.slim .line{display:flex;align-items:center;gap:10px} .pl.slim .tm{display:contents}
+.pl.slim .tm span{order:1;font-size:.8rem;color:var(--muted);font-variant-numeric:tabular-nums} .pl.slim .bar{order:2;flex:1;min-width:0} .pl.slim .tm span+span{order:3}
+.pl.slim .bt{gap:8px} .pl.slim .bt .go{width:52px;height:52px}
+.wrap.rep{padding-bottom:calc(235px + env(safe-area-inset-bottom))}
 @media (max-width:360px){.pl .bt{gap:0} .pl .bt .go{margin:0 2px} .pl .bt svg{width:36px;height:36px}}
 
 /* report */
@@ -381,7 +387,7 @@ audio{width:100%;height:40px}
   </section>
 </div>
 
-<div class="dock"><div class="recdone" id="recDone" role="status" hidden><span><b aria-hidden="true">✓</b> <span id="recDoneText"></span></span><button class="btn ghost small" id="recDoneGo">聞く・提出 ↓</button></div><div class="in">
+<div class="dock"><div class="recdone" id="recDone" role="status" hidden><span><b aria-hidden="true">✓</b> <span id="recDoneText"></span></span><button class="btn ghost small" id="recDoneGo">聞く・提出 ↓</button></div><div id="repPlayer" hidden></div><div class="in">
   <button class="recbtn" id="recBtn"><span class="dot"></span><span id="recLabel">シャドーイング開始</span></button>
   <span class="status" id="status">待機中</span>
 </div></div>

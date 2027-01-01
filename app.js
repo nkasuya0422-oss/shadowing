@@ -732,7 +732,7 @@ function onSentenceTap(i){
   selectSent(i);
   if (!repeating) return;
   if (repOffsets && repAudio.src && !repAudio.paused && !oneScope()){
-    const o = repOffsets.find(x => x.i === i); if (o){ repAudio.currentTime = o.t; return; }
+    const o = repOffsets.find(x => x.i === i); if (o){ repPl.jump(o.t); return; }
   }
   restartRepeat();
 }
@@ -745,7 +745,7 @@ const countLoop = () => { repLoops++; if (!oneScope() || repLoops === 10) practi
    voice can't be rendered to a file, so it falls back to the in-app loop (foreground only). */
 const repAudio = new Audio();
 repAudio.setAttribute("playsinline", "");
-let repUrl = null, repOffsets = null, repLastT = 0, SIL16 = null;
+let repUrl = null, repOffsets = null, repLastT = 0, repSkip = 0, SIL16 = null;     // repSkip: seconds jumped over by hand in this loop
 /* Safari's Audio Session API: "auto" starts out as ambient, which iOS silences when the screen locks.
    "playback" behaves like a music app and keeps going in the background. */
 function setAudioSession(type){ try { if ("audioSession" in navigator) navigator.audioSession.type = type; } catch(e){} }
@@ -782,17 +782,20 @@ function setMediaSession(){
     navigator.mediaSession.setActionHandler("play", () => repAudio.play().catch(() => {}));
     navigator.mediaSession.setActionHandler("pause", () => repAudio.pause());
     navigator.mediaSession.setActionHandler("stop", () => stopRepeat());
-    const seekBy = d => { if (!repOffsets) return; const t = repAudio.currentTime; let k = repOffsets.findIndex((o, n) => t < (repOffsets[n+1] ? repOffsets[n+1].t : Infinity)); k = Math.max(0, Math.min(repOffsets.length - 1, k + d)); repAudio.currentTime = repOffsets[k].t; };
+    const seekBy = d => { if (!repOffsets) return; const t = repAudio.currentTime; let k = repOffsets.findIndex((o, n) => t < (repOffsets[n+1] ? repOffsets[n+1].t : Infinity)); k = Math.max(0, Math.min(repOffsets.length - 1, k + d)); repPl.jump(repOffsets[k].t); };
     navigator.mediaSession.setActionHandler("previoustrack", () => seekBy(-1));
     navigator.mediaSession.setActionHandler("nexttrack", () => seekBy(1));
   } catch(e){}
 }
+/* A loop is over when the place falls back to the start. Going back by hand is not that, and a loop mostly skipped over is no practice. */
+function repMoved(to){ repSkip += to - repAudio.currentTime; repLastT = to; }
+function repPlayer(on){ $("repPlayer").hidden = !on; document.querySelector(".wrap").classList.toggle("rep", on); if (on) repPl.show(); }
 repAudio.addEventListener("timeupdate", () => {
-  if (!repeating || repAudio.src === SIL16) return;
+  if (!repeating || repAudio.src === SIL16 || repAudio.seeking) return;
   const t = repAudio.currentTime;
-  if (t + 0.5 < repLastT) countLoop();
+  if (t + 0.5 < repLastT){ if (repSkip <= repAudio.duration / 2) countLoop(); repSkip = 0; }
   repLastT = t;
-  $("status").textContent = `${repLoops + 1}回目`;
+  if (!repAudio.paused) $("status").textContent = `${repLoops + 1}回目`;
   if (repOffsets && !document.hidden){
     let cur = repOffsets[0].i;
     for (const o of repOffsets) if (t >= o.t) cur = o.i;
@@ -803,7 +806,7 @@ repAudio.addEventListener("pause", () => { if (repeating && repAudio.src !== SIL
 
 async function startRepeat(){
   const run = ++repRun;
-  repeating = true; repLoops = 0; repLastT = 0; repFrom = Date.now();
+  repeating = true; repLoops = 0; repLastT = 0; repSkip = 0; repFrom = Date.now();
   $("recBtn").classList.add("on"); $("recLabel").textContent = "停止";
   $("ownBtn").disabled = true; syncSentBtns();
   try { $("status").textContent = "準備中"; await prepareModel(oneScope() ? [current.sentences[repIdx]] : undefined); }
@@ -820,6 +823,7 @@ async function startRepeat(){
         const o = repOffsets.find(x => x.i === repIdx); if (o) repAudio.currentTime = o.t;
       }
       await repAudio.play();
+      if (run === repRun) repPlayer(true);
       if (actx && actx.state === "running"){ try { await actx.suspend(); } catch(e){} }
       setMediaSession();
       if ("mediaSession" in navigator) try { navigator.mediaSession.playbackState = "playing"; } catch(e){}
@@ -829,7 +833,9 @@ async function startRepeat(){
       if (run !== repRun) return;
       azError(e);                                  // fall through to the in-app loop
     }
+    repPlayer(false);
   } else {
+    repPlayer(false);                              // the built-in voice is no file: nothing to move about in
     $("modeNote").textContent = "iPhone内蔵の声はアプリを開いている間だけ再生できます。画面を消しても続けたいときは、設定でAzureの声にしてください。";
   }
 
@@ -848,7 +854,7 @@ async function startRepeat(){
 function restartRepeat(){ stopModel(); try { repAudio.pause(); } catch(e){} startRepeat(); }
 function stopRepeat(){
   repRun++; repeating = false; repOnly = false; stopModel(); mark(-1); syncSentBtns();
-  setAudioSession("auto");
+  setAudioSession("auto"); repPlayer(false);
   try { repAudio.pause(); } catch(e){}
   if ("mediaSession" in navigator) try { navigator.mediaSession.playbackState = "none"; } catch(e){}
   $("recBtn").classList.remove("on"); $("recLabel").textContent = "リピート開始";
@@ -882,16 +888,16 @@ const KEYS = {
   pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h5v16H5zM14 4h5v16h-5z" fill="currentColor"/></svg>',
   skip: n => `<svg viewBox="0 0 40 40" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"${n > 0 ? ' transform="matrix(-1 0 0 1 40 0)"' : ""}><path d="M13 7.7A15 15 0 1 1 6 16.5"/><path d="M15.6 2.4L12.4 8L18 11"/></g><text x="20" y="27.5" text-anchor="middle" font-size="15" font-weight="800" fill="currentColor">${Math.abs(n)}</text></svg>`
 };
-/* Player for one recording: a bar to drag, and buttons that jump 3 or 5 seconds without stopping the sound.
-   The bar takes the finger itself, because Safari's own slider only moves when its knob is hit. */
-function takePlayer(t, name){
-  const el = document.createElement("div"); el.className = "pl";
+/* Player for a recording or for the repeating model: a bar to drag, and buttons that jump 3 or 5 seconds without stopping the sound.
+   The bar takes the finger itself, because Safari's own slider only moves when its knob is hit.
+   o: name, sec (length if the file does not say), moved(to) before a jump by hand, pressed() before play/stop, slim = for the bottom bar */
+function player(a, o){
+  const el = document.createElement("div"); el.className = o.slim ? "pl slim" : "pl";
   const skip = n => `<button data-s="${n}" aria-label="${Math.abs(n)}秒${n < 0 ? "戻る" : "進む"}">${KEYS.skip(n)}</button>`;
-  el.innerHTML = `<audio playsinline preload="metadata"></audio>
-    <div><div class="bar"><input type="range" min="0" step="0.1" value="0"></div><div class="tm"><span></span><span></span></div></div>
+  el.innerHTML = `<div class="line"><div class="bar"><input type="range" min="0" step="0.1" value="0"></div><div class="tm"><span></span><span></span></div></div>
     <div class="bt">${skip(-5)}${skip(-3)}<button class="go"></button>${skip(3)}${skip(5)}</div>`;
-  const a = el.querySelector("audio"), bar = el.querySelector(".bar"), knob = el.querySelector("input"), go = el.querySelector(".go"), [pos, all] = el.querySelectorAll(".tm span");
-  const len = () => isFinite(a.duration) && a.duration > 0 ? a.duration : t.sec;
+  const bar = el.querySelector(".bar"), knob = el.querySelector("input"), go = el.querySelector(".go"), [pos, all] = el.querySelectorAll(".tm span");
+  const len = () => isFinite(a.duration) && a.duration > 0 ? a.duration : o.sec || 0;
   let drag = null, grip = 0, want = null;              // want: a place asked for before the browser has opened the file
   const now = () => drag != null ? drag : want != null ? want : a.currentTime;
   const show = () => {
@@ -900,14 +906,13 @@ function takePlayer(t, name){
     pos.textContent = clock(s); all.textContent = clock(n);
     const on = !a.paused; if (go.dataset.on !== String(on)){ go.dataset.on = on; go.innerHTML = on ? KEYS.pause : KEYS.play; go.setAttribute("aria-label", on ? "止める" : "再生"); }
   };
-  const seek = s => { s = Math.max(0, Math.min(len(), s)); if (a.readyState) a.currentTime = s; else want = s; show(); };
-  const jump = s => { endOverlay(); seek(s); };        // moved by hand: the model can no longer be in step
-  knob.setAttribute("aria-label", `${name}の再生位置`);
+  const inside = s => Math.max(0, Math.min(len() - (a.loop ? 0.05 : 0), s));
+  const seek = s => { s = inside(s); if (a.readyState) a.currentTime = s; else want = s; show(); };
+  const jump = s => { if (o.moved) o.moved(inside(s)); seek(s); };
+  knob.setAttribute("aria-label", `${o.name}の再生位置`);
   a.addEventListener("loadedmetadata", () => { if (want != null){ a.currentTime = want; want = null; } show(); });
-  a.addEventListener("play", () => hushTakes(a));
   ["timeupdate", "play", "pause", "ended", "seeked", "durationchange"].forEach(e => a.addEventListener(e, show));
-  a.src = t.url;
-  go.addEventListener("click", () => { endOverlay(); if (a.paused) a.play().catch(() => {}); else a.pause(); });
+  go.addEventListener("click", () => { if (o.pressed) o.pressed(); if (a.paused) a.play().catch(() => {}); else a.pause(); });
   el.querySelectorAll("[data-s]").forEach(b => b.addEventListener("click", () => jump(now() + Number(b.dataset.s))));
   knob.addEventListener("input", () => jump(Number(knob.value)));                                // keyboard and VoiceOver
   const under = e => { const b = bar.getBoundingClientRect(); return len() * Math.max(0, Math.min(1, (e.clientX - grip - b.left - 12) / (b.width - 24))); };
@@ -921,8 +926,18 @@ function takePlayer(t, name){
   bar.addEventListener("pointerup", e => { if (drag != null && e.isPrimary){ const s = drag; drag = null; jump(s); } });
   bar.addEventListener("pointercancel", () => { drag = null; show(); });                       // it was a scroll
   show();
-  return {el, a, seek};
+  return {el, a, seek, jump, show};
 }
+function takePlayer(t, name){
+  const a = document.createElement("audio"); a.setAttribute("playsinline", ""); a.preload = "metadata";
+  const p = player(a, {name, sec: t.sec, moved: endOverlay, pressed: endOverlay});              // moved by hand: the model can no longer be in step
+  a.addEventListener("play", () => hushTakes(a));
+  p.el.prepend(a); a.src = t.url;
+  return p;
+}
+/* The repeating model has the same player in the bottom bar, while there is a sound file to move about in. */
+const repPl = player(repAudio, {name: "お手本", slim: true, moved: repMoved});
+$("repPlayer").append(repPl.el);
 function renderTakes(){
   $("takesCard").hidden = !takes.length || mode !== "record";
   const box = $("takes"); box.innerHTML = "";
