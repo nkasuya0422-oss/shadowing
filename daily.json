@@ -1,6 +1,53 @@
 {
  "entries": [
   {
+   "date": "2027-01-02",
+   "title": "A Movie with Mom in My Hometown",
+   "focus": "trailer / over the top / The one thing I liked about it was / the best scene of all time / quota / say out loud",
+   "sentences": [
+    {
+     "en": "Today I went to the old cinema in my hometown with my mom.",
+     "ja": "今日は母と一緒に、地元の古い映画館に行きました。"
+    },
+    {
+     "en": "I saw my favorite dinosaur movie there when I was in high school.",
+     "ja": "高校生のとき、そこで大好きな恐竜映画を見ました。"
+    },
+    {
+     "en": "Before the movie started, they showed a trailer for a new foreign film.",
+     "ja": "映画が始まる前に、新しい洋画の予告編が流れました。"
+    },
+    {
+     "en": "The action looked a bit over the top, but I still want to see it.",
+     "ja": "アクションはちょっと大げさに見えたけど、それでも見てみたいです。"
+    },
+    {
+     "en": "The movie itself was fine, but the ending felt kind of rushed.",
+     "ja": "映画自体は悪くなかったけど、結末は少し駆け足に感じました。"
+    },
+    {
+     "en": "The one thing I liked about it was the music in the last scene.",
+     "ja": "唯一よかったのは、最後のシーンの音楽でした。"
+    },
+    {
+     "en": "My mom said it was the best scene of all time, and we both laughed.",
+     "ja": "母が「史上最高のシーンだ」と言って、二人で笑いました。"
+    },
+    {
+     "en": "On the way home, I started thinking about my new job in March.",
+     "ja": "帰り道、3月からの新しい仕事のことを考え始めました。"
+    },
+    {
+     "en": "I won't have a sales quota anymore, but I'll have new goals to work toward.",
+     "ja": "もう営業のノルマはないけど、目指す新しい目標ができます。"
+    },
+    {
+     "en": "So I said it out loud: this year, I'm going to enjoy every challenge.",
+     "ja": "だから声に出して言いました。「今年は、どんな挑戦も楽しむぞ」と。"
+    }
+   ]
+  },
+  {
    "date": "2027-01-01",
    "title": "New Year's Day at the Shrine",
    "focus": "I liked the atmosphere / ran a bit short of / quota / That's a tough question / hang out with / I'd love to see him again",
@@ -1312,53 +1359,6 @@
     {
      "en": "Now it's time to eat and relax for the weekend.",
      "ja": "さあ、食べて週末はゆっくりしよう。"
-    }
-   ]
-  },
-  {
-   "date": "2026-12-03",
-   "title": "A Call I'd Rather Not Have Had",
-   "focus": "pull ... out of / I'd rather not / quota / ran a bit short of / work backwards from my goal / say out loud",
-   "sentences": [
-    {
-     "en": "It's Thursday night, and I'm finally home after a long day.",
-     "ja": "木曜の夜、長い一日を終えてやっと家に帰ってきた。"
-    },
-    {
-     "en": "This morning, a client asked us to pull one of our engineers out of their project.",
-     "ja": "今朝、あるお客さんから、うちのエンジニアを1人プロジェクトから引き上げてほしいと言われた。"
-    },
-    {
-     "en": "Honestly, it was a conversation I'd rather not have had.",
-     "ja": "正直、できればしたくない話だった。"
-    },
-    {
-     "en": "Losing that placement means I'm a little behind on my quota again.",
-     "ja": "その稼働がなくなるので、またノルマに少し届いていない。"
-    },
-    {
-     "en": "Last month, I ran a bit short of my target, and I don't want that to happen twice.",
-     "ja": "先月は目標に少し届かなかったから、二度と同じことにはしたくない。"
-    },
-    {
-     "en": "So at lunch, I worked backwards from my goal and made a new call list.",
-     "ja": "だから昼休みに、目標から逆算して新しい架電リストを作った。"
-    },
-    {
-     "en": "I need two more placements by the end of the month.",
-     "ja": "月末までにあと2件の稼働決定が必要だ。"
-    },
-    {
-     "en": "On the way home, I said it out loud: \"Two more, no excuses.\"",
-     "ja": "帰り道、「あと2件、言い訳なし」と声に出して言った。"
-    },
-    {
-     "en": "It sounds silly, but saying it out loud really helps me focus.",
-     "ja": "ばかみたいだけど、声に出すと本当に集中できる。"
-    },
-    {
-     "en": "Tomorrow, I'll start with the clients I'm on good terms with.",
-     "ja": "明日は、仲のいいお客さんから当たってみよう。"
     }
    ]
   }
